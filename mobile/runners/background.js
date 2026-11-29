@@ -48,6 +48,11 @@ addEventListener("checkPrices", async (resolve, reject) => {
       if (events.length) CapacitorKV.set("lastEvent", String(Math.max(last, ...events.map((e) => e.id))));
       CapacitorKV.set("lastLive", version.live_version);
     }
+    // Cambio de fuente de precios (media de Cardmarket): se empieza de cero sin avisar, para no dar avisos falsos
+    if (version.price_since && version.price_since !== kv("priceSince")) {
+      CapacitorKV.set("priceSince", version.price_since);
+      CapacitorKV.set("base", "{}");
+    }
     // 2) Tus cartas, una vez por día de precios
     if (version.day && version.day !== kv("lastDay")) {
       const ids = JSON.parse(kv("ids") || "[]"), names = JSON.parse(kv("names") || "{}"), own = JSON.parse(kv("own") || "[]");

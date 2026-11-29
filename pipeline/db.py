@@ -214,6 +214,15 @@ def norm(name: str) -> str:
     return "".join(ch for ch in s if not unicodedata.combining(ch)).lower().strip()
 
 
+def price_since(conn):
+    """Primer día con la media de venta de Cardmarket (antes, la tendencia de Scryfall): no se comparan precios de antes."""
+    try:
+        r = conn.execute("SELECT v FROM kv WHERE k = 'price_since'").fetchone()
+        return r[0] if r else ""
+    except Exception:  # noqa: BLE001 - base antigua sin la tabla kv
+        return ""
+
+
 def cheapest_by_name(conn, day):
     """Precio (céntimos) de la impresión no foil más barata de cada carta, por nombre normalizado."""
     out = {}

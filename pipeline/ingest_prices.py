@@ -5,6 +5,10 @@ Uso:  python pipeline/ingest_prices.py          (salta si el día ya está guard
 
 Scryfall actualiza sus ficheros masivos una vez al día; ejecutar esto más de
 una vez al día no aporta nada. También detecta baneos/desbaneos en Pauper.
+
+Precio en euros: la media de venta de Cardmarket (su guía de precios pública, por idProduct = cardmarket_id de Scryfall).
+Scryfall da la «tendencia» de Cardmarket, que en ediciones que se venden poco se dispara (Eagles of the North de HOC:
+tendencia 4,60 €, media de venta 0,73 €). Si una impresión no está en la guía, se usa la de Scryfall.
 """
 import gzip
 import json
@@ -83,6 +87,27 @@ def legal_status(conn):
     return {(n, f): s for n, f, s in conn.execute("SELECT name, format, status FROM legal_status")}
 
 
+PRICE_GUIDE = "https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_1.json"
+
+
+def market_avg(g, foil=False):
+    """Media de venta de Cardmarket (o, si falta, la de 7 o 30 días, o la tendencia)."""
+    sfx = "-foil" if foil else ""
+    for k in ("avg", "avg7", "avg30", "trend"):
+        v = g.get(k + sfx)
+        if v:
+            return v
+    return None
+
+
+def load_guide():
+    try:
+        return {x["idProduct"]: x for x in fetch_json(PRICE_GUIDE)["priceGuides"]}
+    except Exception as e:  # noqa: BLE001 - sin guía, precios de Scryfall como antes
+        print(f"Guía de precios de Cardmarket no disponible ({e}): se usan los de Scryfall.")
+        return {}
+
+
 def main(force: bool = False):
     bulk = next(b for b in fetch_json(BULK_INDEX)["data"] if b["type"] == "default_cards")
     day = bulk["updated_at"][:10]
@@ -97,6 +122,8 @@ def main(force: bool = False):
 
     before = legal_status(conn)
     now_status = {}
+    guide = load_guide()
+    print(f"Guía de precios de Cardmarket: {len(guide)} productos.")
     print(f"Descargando {url} ({bulk['compressed_size'] // 1_000_000} MB comprimido)...")
     cards = priced = 0
     card_batch, price_batch = [], []
@@ -126,7 +153,10 @@ def main(force: bool = False):
                     if st in ("legal", "banned", "restricted"):
                         now_status[(c["name"], fmt)] = st
             p = c.get("prices", {})
-            row = (c["id"], day, cents(p.get("eur")), cents(p.get("eur_foil")),
+            g = guide.get(c.get("cardmarket_id")) if guide else None
+            eur = market_avg(g) if g and p.get("eur") else p.get("eur")  # solo donde Scryfall también tiene precio normal
+            eur_foil = market_avg(g, True) if g and p.get("eur_foil") else p.get("eur_foil")
+            row = (c["id"], day, cents(eur or p.get("eur")), cents(eur_foil or p.get("eur_foil")),
                    cents(p.get("usd")), cents(p.get("usd_foil")))
             if any(v is not None for v in row[2:]):
                 priced += 1
@@ -151,6 +181,10 @@ def main(force: bool = False):
             conn.execute("DELETE FROM legal_status")
             conn.executemany("INSERT INTO legal_status VALUES (?,?,?)", ((n, f, s) for (n, f), s in now_status.items()))
 
+        # Día en que se empezó a usar la media de Cardmarket: comparar con días anteriores daría avisos falsos
+        conn.execute("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)")
+        if guide and not conn.execute("SELECT 1 FROM kv WHERE k = 'price_since'").fetchone():
+            conn.execute("INSERT INTO kv VALUES ('price_since', ?)", (day,))
         conn.execute(
             "INSERT OR REPLACE INTO ingests VALUES (?,?,?,?,?)",
             (day, url, cards, priced, datetime.now(timezone.utc).isoformat(timespec="seconds")))

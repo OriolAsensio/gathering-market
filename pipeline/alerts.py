@@ -5,7 +5,7 @@
 - Cualquier carta que se dispara (>= 25 % y >= 2 €, valiendo >= 3 €), aunque no la tengas: p. ej. una de la Reserved List
   que sube por una colección nueva. Tipo "spike": el móvil avisa aunque la app esté cerrada.
 """
-from db import add_event, cheapest_by_name, connect, norm
+from db import add_event, cheapest_by_name, connect, norm, price_since
 
 
 def main():
@@ -15,6 +15,9 @@ def main():
         print("Avisos de precio: hace falta al menos un día anterior para comparar.")
         return
     new_day, old_day = days
+    if old_day < price_since(conn) <= new_day:
+        print("Avisos de precio: hoy cambia la fuente de precios (media de Cardmarket); no se compara con ayer.")
+        return
     count = 0
 
     with conn:

@@ -17,12 +17,13 @@ estos ficheros, que se publican cada día en internet (GitHub Pages):
 Uso:  python pipeline/export_pack.py [carpeta_salida]   (por defecto: pack/)
 """
 import hashlib
+import html
 import json
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from db import ROOT, connect
+from db import ROOT, connect, price_since
 
 RARITY = {"common": "c", "uncommon": "u", "rare": "r", "mythic": "m", "special": "s", "bonus": "b"}
 PAUPER = {"legal": 1, "banned": 2}
@@ -111,6 +112,8 @@ def main(out=None):
             # (céntimos que se multiplican por 10 de golpe suelen ser un error del precio medio de Cardmarket: no se avisa)
             if a and b and a >= 10 and not (b > a * 10 and a < 100) and abs(b - a) >= 50 and abs(b - a) / a >= 0.10:
                 changes[p[0] + suffix] = [a, b]
+    if days[1] < price_since(conn) <= day:
+        changes = {}  # cambio de fuente de precios: no son movimientos de verdad
     dump(out / "changes.json", {"day": day, "base": days[1], "c": changes})
 
     # --- Ediciones.
@@ -129,7 +132,7 @@ def main(out=None):
             continue  # lista que no se pudo bajar
         cards = conn.execute("SELECT name, qty, sideboard FROM deck_cards WHERE deck_id = ? ORDER BY sideboard, name",
                              (deck_id,)).fetchall()
-        meta.append(dict(id=deck_id, format=fmt, archetype=arch, category=cat, share=share, player=d[0], event=d[1],
+        meta.append(dict(id=deck_id, format=fmt, archetype=html.unescape(arch), category=cat, share=share, player=html.unescape(d[0] or ""), event=html.unescape(d[1] or ""),
                          result=d[2], date=d[3], cards=[list(c) for c in cards]))
     # Formatos sin meta de torneo (Dandân, Value Vintage…): mazos de ejemplo escritos a mano.
     examples = json.loads((ROOT / "pipeline" / "example_decks.json").read_text(encoding="utf-8"))
@@ -175,8 +178,8 @@ def main(out=None):
             for rank, deck_id, arch, player in conn.execute(
                     "SELECT rank, deck_id, archetype, player FROM tournament_decks WHERE event_id = ? ORDER BY rowid LIMIT 16", (eid,)):
                 cards = conn.execute("SELECT name, qty, sideboard FROM deck_cards WHERE deck_id = ? ORDER BY sideboard, name", (deck_id,)).fetchall()
-                top.append(dict(rank=rank, id=deck_id, archetype=arch, player=player, cards=[list(c) for c in cards]))
-            tours.append(dict(id=eid, format=fmt, name=name, place=place, date=tday, featured=featured, players=players, top=top))
+                top.append(dict(rank=rank, id=deck_id, archetype=html.unescape(arch or ""), player=html.unescape(player or ""), cards=[list(c) for c in cards]))
+            tours.append(dict(id=eid, format=fmt, name=html.unescape(name or ""), place=html.unescape(place or ""), date=tday, featured=featured, players=players, top=top))
     dump(out / "tournaments.json", tours)
 
     # --- Avisos generales (los de tus cartas los calcula el móvil).
@@ -206,7 +209,7 @@ def main(out=None):
     sizes["history"] = sum(f.stat().st_size for f in hist.glob("*.json"))
     # Huella del meta y los avisos: la segunda vuelta del día puede traer meta nuevo con el mismo "day".
     live = hashlib.sha1(b"".join((out / f).read_bytes() for f in ("meta.json", "events.json", "staples.json", "tournaments.json"))).hexdigest()[:12]
-    dump(out / "version.json", {"day": day, "cards_version": cards_version, "live_version": live, "sizes": sizes,
+    dump(out / "version.json", {"day": day, "cards_version": cards_version, "live_version": live, "sizes": sizes, "price_since": price_since(conn),
                                 "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "format": 1})
     print(f"Paquete {day} en {out}: " + ", ".join(f"{k} {v / 1e6:.1f} MB" for k, v in sizes.items()))
     print(f"{len(oracle)} cartas, {len(printings)} impresiones, {len(p_index)} ids")

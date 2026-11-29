@@ -39,16 +39,43 @@ function store(key, val) {
 
 // ---------- hoja inferior ----------
 // Con una ventana abierta, el fondo no se mueve (si no, según dónde tocas, se desliza la página de detrás).
+// Ventanas encadenadas (un mazo → una carta → …): la anterior se guarda tal cual (con sus botones) para volver a ella con
+// «Volver», deslizando hacia abajo o con el botón atrás del móvil. La X cierra todas.
+const sheetStack = [];
+const sheetTitle = (root) => root.querySelector("h3")?.textContent.trim() || "";
 function openSheet(html) {
+  const sheet = $("#sheet"), body = $("#sheet-body");
+  const prevTitle = !sheet.hidden && body.firstChild ? sheetTitle(body) : null;
+  if (prevTitle != null) {
+    const frag = document.createDocumentFragment();
+    while (body.firstChild) frag.appendChild(body.firstChild);
+    sheetStack.push({ frag, y: sheet.scrollTop, after: closeSheet.after, title: prevTitle });
+    if (sheetStack.length > 15) sheetStack.shift();
+  }
   closeSheet.after = null;
-  $("#sheet-body").innerHTML = html;
+  body.innerHTML = html;
+  // La misma ventana que se vuelve a dibujar (p. ej. tras cambiar algo) o una «cargando…» sin título: no es un paso atrás
+  if (prevTitle != null && (!prevTitle || sheetTitle(body) === prevTitle)) sheetStack.pop();
+  paintSheetBack();
   $("#sheet").hidden = false;
   $("#sheet-backdrop").hidden = false;
   $("#sheet").scrollTop = 0;
   document.documentElement.classList.add("lock");
   return $("#sheet-body");
 }
+function paintSheetBack() { $("#sheet-back").hidden = !sheetStack.length; }
+function sheetBack() {
+  const prev = sheetStack.pop();
+  if (!prev) return closeSheet();
+  const body = $("#sheet-body");
+  body.replaceChildren(prev.frag);
+  $("#sheet").scrollTop = prev.y;
+  closeSheet.after = prev.after;
+  paintSheetBack();
+}
 function closeSheet() {
+  sheetStack.length = 0;
+  paintSheetBack();
   $("#sheet").hidden = true;
   $("#sheet-backdrop").hidden = true;
   document.documentElement.classList.remove("lock");
@@ -56,6 +83,23 @@ function closeSheet() {
   const after = closeSheet.after; closeSheet.after = null; after?.();  // una ventana que necesita saber que se ha cerrado
 }
 $("#sheet-close").onclick = closeSheet;
+$("#sheet-back").onclick = sheetBack;
+// Deslizar la ventana hacia abajo desde arriba: volver a la anterior (o cerrar si no hay)
+(() => {
+  const sheet = $("#sheet");
+  let y0 = null, dy = 0;
+  sheet.addEventListener("touchstart", (e) => { y0 = sheet.scrollTop <= 0 ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+  sheet.addEventListener("touchmove", (e) => {
+    if (y0 == null) return;
+    dy = e.touches[0].clientY - y0;
+    if (dy > 0 && sheet.scrollTop <= 0) sheet.style.transform = `translateY(${Math.min(dy, 160) * 0.6}px)`;
+  }, { passive: true });
+  sheet.addEventListener("touchend", () => {
+    sheet.style.transform = "";
+    if (y0 != null && dy > 110) sheetBack();
+    y0 = null;
+  });
+})();
 $("#sheet-backdrop").onclick = closeSheet;
 
 // ---------- cabecera ----------
@@ -108,6 +152,24 @@ $("#lang-btn").textContent = LANG.toUpperCase();
 $("#profile-btn").innerHTML = ico("user");
 $("#profile-btn").onclick = () => Engine.day && profileSheet();
 // Compartir la web (solo en la versión web: en el APK no hay enlace que pasar).
+// ---------- Ayuda: cómo funciona cada parte de la app (botón «?» de arriba) ----------
+const HELP = [
+  ["cards", "Cartas", "Tu colección. Añade cartas buscándolas o con el escáner (botón rojo de la cámara). Arriba eliges carpeta: Mi colección, A la venta o Vendidas (estas dos no cuentan en el valor). Toca una carta para ver su precio, sus versiones (foil, idioma, firmada o con arte propio, proxy), seguir su precio o verla en Cardmarket. «Seleccionar» deja quitar, poner a la venta o crear un mazo con varias a la vez. «Repetidas» enseña las copias que te sobran."],
+  ["cam", "Escáner", "Apunta a la carta y se reconoce sola (nombre, edición e idioma). Arriba eliges el idioma o AUTO. «Ráfaga» va metiendo cartas en una lista sin parar, ideal para un montón. Al abrirlo te pregunta si son para vender (van a «A la venta»). Si una cámara no enfoca, prueba «Cámara» o «Foto»."],
+  ["tome", "Ediciones", "Todas las colecciones de Magic: cuántas cartas tienes de cada una y cuánto te falta para completarla. También los mazos preconstruidos, ordenados por colección."],
+  ["swords", "Mazos", "Mis mazos (importados, guardados o creados), mazos para probar y el meta de cada formato (de los torneos de MTGTop8), con Rogue (mazos propios de la gente), Cube Draft y ejemplos. Cada mazo tiene «Cómo se juega», sus combos, cuánto tienes y lo que te falta. Ordena por más jugados, los que puedes montar, más baratos o lo que menos te falta."],
+  ["hammer", "Creador de mazos", "Elige una o varias cartas de tu colección y el formato, y te monta un mazo basado en ellas con tus cartas (y te dice qué te falta). Guárdalo en «Mazos para probar», juégalo y apunta cómo te ha ido: el creador aprende de tus reseñas."],
+  ["print", "Imprimir", "Haz un PDF de proxies para imprimir o llevar a la copistería: pega una lista, busca cartas o trae un mazo (todo o lo que te falta). Elige el arte de cada carta (edición, tipo de arte, idioma o tu imagen), añade tokens y dorsos para doble cara, mira cómo quedan las hojas y descarga el PDF."],
+  ["heart", "Vidas", "Contador de vidas para 2-6 jugadores. Toca la mitad derecha para sumar y la izquierda para restar (mantén para ±10). Contadores de veneno, energía, etc. debajo de la vida, monarca, iniciativa, día/noche, turno, dados y quién empieza. Perfiles con tu imagen."],
+  ["scales", "Mercado", "Precios de Cardmarket: las cartas que sigues, las «hot» de la semana, las que más suben o bajan, predicciones y sinergias. Los precios se actualizan una vez al día."],
+  ["horn", "Avisos", "Baneos, colecciones nuevas, ganadores de torneos y las cartas tuyas que suben o bajan. En Android te llegan al móvil aunque la app esté cerrada; elige a partir de qué % y € te avisa."],
+  ["lock", "Cuenta", "Con una cuenta (usuario y contraseña) tu colección y tus mazos se guardan en la nube y los ves en cualquier móvil o en la web."],
+];
+function helpSheet() {
+  openSheet(`<h3>Cómo funciona</h3><div class="hint">Un resumen de cada parte de la app. Toca una para leerla.</div>
+    ${HELP.map(([icon, title, text], i) => `<details class="guide help-item" ${i === 0 ? "open" : ""}><summary>${ico(icon)}${esc(title)}</summary><p>${esc(text)}</p></details>`).join("")}`);
+}
+$("#help-btn").onclick = helpSheet;
 if (window.Capacitor?.isNativePlatform?.()) $("#share-btn").hidden = true;
 else {
   $("#share-btn").innerHTML = ico("share");
@@ -556,10 +618,9 @@ function cardSheet(c) {
     ${c.decks.length ? `<h2>La juegan en Pauper</h2><div class="item-meta">${c.decks.map((d) => `<span class="chip gold">${esc(d)}</span>`).join("")}</div>` : ""}
     ${/land/i.test(c.type || "") ? "" : `<button class="btn block" id="build-from" style="margin-top:12px">${ico("plus")}Crear un mazo con esta carta${/legendary.*creature/i.test(c.type || "") ? " (o de Commander)" : ""}</button>`}
     <button class="btn block" id="open-set" style="margin-top:8px">${ico("scroll")}Ver la colección ${esc(c.set_name)}</button>
-    <button class="btn block" id="follow" style="margin-top:8px">${ico("follow")}Seguir su precio en Mercado</button>
+    <div class="row-btns follow-row"><button class="btn" id="follow">${ico("follow")}Seguir precio</button><a class="btn" style="text-decoration:none" target="_blank" rel="noopener"
+       href="${cardmarketUrl(c.name)}">${ico("cart")}Ver en Cardmarket</a></div>
     <button class="btn block" id="open-syn" style="margin-top:8px">${ico("synergy")}Cartas que combinan con esta</button>
-    <a class="btn block" style="margin-top:8px;text-decoration:none" target="_blank" rel="noopener"
-       href="${cardmarketUrl(c.name)}">${ico("cart")}Ver en Cardmarket</a>
     <h2>Tus versiones</h2><div class="list" id="versions">${skeleton(1)}</div>
     <button class="btn block primary" id="add-version" style="margin-top:10px">${ico("plus")}Añadir otro arte o foil</button>`);
   $("#build-from", body)?.addEventListener("click", () => pickSeed([c.name], /legendary.*creature/i.test(c.type || "") ? "commander" : null));
@@ -770,7 +831,7 @@ views.decks = async () => {
         <div class="item-meta">Pega la lista (o un .txt) y marca qué cartas ya tienes.</div></div>
     </button>
     <div class="deck-tabs" id="deck-mine"></div>
-    <div class="deck-fmt-label">Mazos de cada formato <span class="sub">(desliza para ver más)</span></div>
+    <div class="deck-fmt-label">Mazos de cada formato</div>
     <div class="deck-tabs scroll" id="deck-fmts"></div>
     <div id="deck-body">${skeleton(5)}</div>`;
   $("#deck-build").onclick = () => builderSheet();
@@ -923,6 +984,35 @@ function afterReview(d, id, done = false) {
   }));
 }
 
+// Explicación automática para los mazos que aún no tienen una escrita (el meta cambia cada semana): sale de la propia lista
+function autoGuide(d) {
+  const a = d.auto;
+  if (!a || !d.keys?.length) return "";
+  const L = store("lang") || "es";
+  const C = { es: { W: "blanco", U: "azul", B: "negro", R: "rojo", G: "verde" }, en: { W: "white", U: "blue", B: "black", R: "red", G: "green" }, ca: { W: "blanc", U: "blau", B: "negre", R: "vermell", G: "verd" } }[L] || {};
+  const cols = a.colors.split("").map((c) => C[c]), and = { es: " y ", en: " and ", ca: " i " }[L] || " y ";
+  const colTxt = cols.length ? (cols.length > 1 ? `${cols.slice(0, -1).join(", ")}${and}${cols[cols.length - 1]}` : cols[0]) : { es: "incoloro", en: "colorless", ca: "incolor" }[L];
+  const keys = d.keys.slice(0, 4).join(", ");
+  const T = {
+    es: { aggro: `Mazo agresivo ${colTxt}: criaturas baratas (coste medio ${a.cmc}) para atacar desde los primeros turnos y ganar antes de que el rival se organice.`,
+      midrange: `Midrange ${colTxt}: amenazas sólidas e interacción (coste medio ${a.cmc}); cambia cartas con el rival y gana con criaturas de más calidad.`,
+      control: `Control ${colTxt}: respuestas (${a.removal} cartas para quitar o contrarrestar) y pocas criaturas; aguanta la partida y gana tarde.`,
+      combo: `Mazo de combo ${colTxt}: busca juntar las piezas de su combo (mira «Combos de este mazo») mientras se protege.`,
+      keys: `Cartas clave: ${keys}.`, auto: "(Explicación automática a partir de la lista.)" },
+    en: { aggro: `Aggressive ${colTxt} deck: cheap creatures (average cost ${a.cmc}) to attack from the first turns and win before the opponent gets going.`,
+      midrange: `${colTxt[0].toUpperCase() + colTxt.slice(1)} midrange: solid threats and interaction (average cost ${a.cmc}); trade cards with the opponent and win with better creatures.`,
+      control: `${colTxt[0].toUpperCase() + colTxt.slice(1)} control: answers (${a.removal} removal or counter cards) and few creatures; survive and win late.`,
+      combo: `${colTxt[0].toUpperCase() + colTxt.slice(1)} combo deck: it tries to assemble its combo pieces (see «Combos in this deck») while protecting itself.`,
+      keys: `Key cards: ${keys}.`, auto: "(Automatic explanation based on the list.)" },
+    ca: { aggro: `Baralla agressiva ${colTxt}: criatures barates (cost mitjà ${a.cmc}) per atacar des dels primers torns i guanyar abans que el rival s'organitzi.`,
+      midrange: `Midrange ${colTxt}: amenaces sòlides i interacció (cost mitjà ${a.cmc}); canvia cartes amb el rival i guanya amb criatures de més qualitat.`,
+      control: `Control ${colTxt}: respostes (${a.removal} cartes per treure o contrarestar) i poques criatures; aguanta la partida i guanya tard.`,
+      combo: `Baralla de combo ${colTxt}: busca ajuntar les peces del combo (mira «Combos d'aquesta baralla») mentre es protegeix.`,
+      keys: `Cartes clau: ${keys}.`, auto: "(Explicació automàtica a partir de la llista.)" },
+  }[L] || {};
+  return `${T[a.plan]} ${T.keys}\n${T.auto}`;
+}
+
 async function deckSheet(id, keep = null) {
   const body = keep ? $("#sheet-body") : openSheet(skeleton(3));
   const d = await api(`/api/deck?id=${encodeURIComponent(id)}`);
@@ -935,7 +1025,7 @@ async function deckSheet(id, keep = null) {
     return `<div class="deck-line"><span class="qty ${cls}">${c.basic ? c.qty : `${c.have}/${c.qty}`}</span><span class="n">${esc(c.name)}</span><span class="${c.basic ? "sub" : "price"}">${c.basic ? "básica" : euro(c.eur)}</span>${stepper(c)}</div>`;
   };
   const main = d.cards.filter((c) => !c.side), side = d.cards.filter((c) => c.side);
-  const g = d.mine ? d.guide : deckGuide(d.format, d.archetype) || (d.format === "CUBE" ? d.note : "");  // cubos: su descripción es la guía
+  const g = d.mine ? d.guide : deckGuide(d.format, d.archetype) || (d.format === "CUBE" ? d.note : "") || autoGuide(d);  // cubos: su descripción es la guía
   const missing = d.cards.filter((c) => !c.basic && c.have < c.qty).map((c) => `${c.qty - c.have} ${c.name}`);
   body.innerHTML = `
     <h3>${esc(d.archetype)}</h3>${d.note && d.note !== g ? `<div class="hint">${esc(d.note).replace(/\n/g, "<br>")}</div>` : ""}
@@ -1192,20 +1282,34 @@ async function staplesSheet(format = store("stapleFormat") || "PAU", keepScroll 
   $("#st-share", body)?.addEventListener("click", () => shareText(`Staples de ${STAPLE_FORMATS[format]} que me faltan`, text()));
 }
 
+// Mazos preconstruidos: primero las colecciones que tienen (cuadrícula con su símbolo); al tocar una, sus mazos.
+// Si escribes, busca también por nombre de mazo.
 async function preconSheet() {
   const body = openSheet(`<h3>Mazos preconstruidos</h3>
-    <div class="hint">Busca por nombre, tipo (Commander, Theme Deck…) o colección. Arriba, los que ya tienes empezados.</div>
-    <input class="search" id="pc-q" placeholder="Ej.: Commander 2016, Elves, Duel Decks…"><div class="list" id="pc-list">${skeleton(4)}</div>`);
+    <div class="hint">Elige la colección para ver sus mazos, o busca un mazo por su nombre o tipo (Commander, Theme Deck…).</div>
+    <input class="search" id="pc-q" placeholder="Ej.: Commander 2016, Elves, Duel Decks…"><div id="pc-list">${skeleton(4)}</div>`);
   const draw = async (q = "") => {
     try {
-      const rows = await api(`/api/precons?q=${encodeURIComponent(q)}`);
-      $("#pc-list", body).innerHTML = rows.map((s) => setRow(s)).join("") || `<div class="hint">No encuentro ningún mazo así.</div>`;
+      const groups = await api(`/api/precons?groups=1&q=${encodeURIComponent(q)}`);
+      const decks = q.trim().length >= 2 ? await api(`/api/precons?q=${encodeURIComponent(q)}`) : [];
+      $("#pc-list", body).innerHTML = `${groups.length ? `<div class="pc-grid">${groups.map((g) => `<button class="pc-set" data-set="${esc(g.set)}">
+          <span class="pc-name">${esc(g.name)}</span>${g.icon ? `<img src="${esc(g.icon)}" alt="">` : `<span class="pc-code">${esc(g.set.toUpperCase())}</span>`}<span class="sub">${plural(g.decks, "mazo", "mazos")}</span></button>`).join("")}</div>` : ""}
+        ${decks.length ? `<h2>Mazos</h2><div class="list">${decks.map((s) => setRow(s)).join("")}</div>` : ""}
+        ${!groups.length && !decks.length ? `<div class="hint">No hay ningún mazo así.</div>` : ""}`;
       body.querySelectorAll("[data-code]").forEach((b) => (b.onclick = () => setSheet(b.dataset.code)));
+      body.querySelectorAll("[data-set]").forEach((b) => (b.onclick = () => preconSetSheet(b.dataset.set, b.querySelector(".pc-name").textContent)));
     } catch (err) { $("#pc-list", body).innerHTML = `<div class="empty">${esc(err.message)}</div>`; }
   };
   let t;
   $("#pc-q", body).oninput = (e) => { clearTimeout(t); t = setTimeout(() => draw(e.target.value), 250); };
   draw();
+}
+
+async function preconSetSheet(code, name) {
+  const body = openSheet(`<h3>${esc(name)}</h3><div class="hint">Mazos preconstruidos de esta colección. Arriba, los que ya tienes empezados.</div><div class="list" id="pcs-list">${skeleton(3)}</div>`);
+  const rows = await api(`/api/precons?set=${encodeURIComponent(code)}`);
+  $("#pcs-list", body).innerHTML = rows.map((s) => setRow(s)).join("") || `<div class="hint">No hay mazos.</div>`;
+  body.querySelectorAll("[data-code]").forEach((b) => (b.onclick = () => setSheet(b.dataset.code)));
 }
 
 // opts: filtros y posición a recuperar al volver (para no saltar arriba después de añadir).
@@ -1690,6 +1794,18 @@ function comboSheet(k, fmt) {
 }
 
 async function pickSeed(already = [], keepFormat = null) {
+  // La primera vez: qué hace el creador de mazos
+  if (!store("builderIntro")) {
+    const b = openSheet(`<h3>Creador de mazos</h3><div class="builder-intro">${ico("hammer")}<p>Elige una o varias cartas de tu colección y un formato: te monto un mazo basado en esas cartas, con lo que tienes, y te digo qué te falta.</p></div>
+      <button class="btn block primary" id="bi-ok">Entendido</button>`);
+    return new Promise((ok) => ($("#bi-ok", b).onclick = async () => {
+      store("builderIntro", "1");
+      const r = await pickSeed(already, keepFormat);
+      const top = sheetStack[sheetStack.length - 1];
+      if (top?.title === "Creador de mazos") { sheetStack.pop(); paintSheetBack(); }  // «Volver» no debe llevar a este aviso
+      ok(r);
+    }));
+  }
   let format = keepFormat || store("buildFormat") || "pauper";
   const body = openSheet(`<h3>Crear un mazo</h3>
     <div class="field"><label>1. ¿Para qué formato?</label>
@@ -1901,7 +2017,7 @@ async function watchView(box) {
 async function followButton(root, name) {
   const btn = $("#follow", root);
   if (!btn) return;
-  const paint = (on) => { btn.innerHTML = ico("follow") + (on ? "Siguiendo su precio (toca para dejarlo)" : "Seguir su precio en Mercado"); btn.classList.toggle("primary", !on); };
+  const paint = (on) => { btn.innerHTML = ico("follow") + (on ? "Siguiendo (quitar)" : "Seguir precio"); btn.classList.toggle("primary", !on); };
   let on = (await api("/api/watch")).some((c) => c.name === name);
   paint(on);
   btn.onclick = async () => { await api("/api/watch", on ? { remove: name } : { add: name }); on = !on; paint(on); toast(on ? `Sigues ${name}` : "Ya no la sigues"); };
@@ -1995,10 +2111,10 @@ async function synergySheet(name, id, partner) {
         <figure><img src="${esc(partner.image)}" alt="${esc(partner.name)}"><figcaption>Hace sinergia con ${esc(partner.name)} (nueva)</figcaption></figure></div>`
       : `<img class="card-big" src="${esc(d.image)}" alt="${esc(d.name)}">`}
       <div id="price-chart"></div>
-      <button class="btn block" id="follow" style="margin:8px 0">${ico("follow")}Seguir su precio en Mercado</button>
+      <div class="row-btns follow-row"><button class="btn" id="follow">${ico("follow")}Seguir precio</button><a class="btn" style="text-decoration:none" target="_blank" rel="noopener" href="${cardmarketUrl(d.name)}">${ico("cart")}Ver en Cardmarket</a></div>
       <h2>${ico("synergy")}Cartas que combinan</h2><div class="hint">Las cartas de todo Magic que mejor encajan con ella. "La tienes" = está en tu carpeta.</div>
       <div class="list">${d.cards.map(predRow).join("") || '<div class="hint">No he encontrado sinergias claras.</div>'}</div>
-      <a class="btn block" style="margin-top:10px;text-decoration:none" target="_blank" rel="noopener" href="${cardmarketUrl(d.name)}">${ico("cart")}Ver ${esc(d.name)} en Cardmarket</a>`;
+`;
     bindPred(body);
     followButton(body, d.name);
     priceChart($("#price-chart", body), id ? { id } : { name: d.name });
@@ -3039,7 +3155,7 @@ const Native = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins
 if (Native) {
   Native.App?.addListener("backButton", () => {
     if ($("#scanner")) { burstDone(); return; }  // como la X: lo escaneado en ráfaga o para un cambio no se pierde
-    if (!$("#sheet").hidden) closeSheet();
+    if (!$("#sheet").hidden) sheetBack();
     else if ((location.hash || "#collection") !== "#collection") location.hash = "#collection";
     else Native.App.exitApp();
   });

@@ -1150,6 +1150,23 @@ const Engine = (() => {
     }
     return null;
   }
+  /** Para la explicación automática (mazos sin guía escrita): colores, coste medio y qué tipo de mazo parece. */
+  function autoPlan(main, combos) {
+    let n = 0, cmc = 0, inst = 0, crea = 0, rem = 0;
+    const colors = new Map();
+    for (const x of main) {
+      const o = O[oByNorm.get(norm(x.name))];
+      if (!o || /Land/.test(o[1])) continue;
+      n += x.qty; cmc += (o[3] || 0) * x.qty;
+      for (const ch of new Set((o[2] || "").match(/[WUBRG]/g) || [])) colors.set(ch, (colors.get(ch) || 0) + x.qty);  // por el coste de maná
+      if (/Creature/.test(o[1])) crea += x.qty;
+      if (/Instant/.test(o[1])) inst += x.qty;
+      if (/destroy target|exile target|deals? \d+ damage to (any target|target creature)|counter target/i.test(o[5] || "")) rem += x.qty;
+    }
+    const avg = n ? cmc / n : 0;
+    const plan = combos.length ? "combo" : avg <= 2.3 && crea >= 14 ? "aggro" : crea <= 10 && (inst + rem) >= 14 ? "control" : "midrange";
+    return { colors: "WUBRG".split("").filter((c) => (colors.get(c) || 0) >= Math.max(3, n * 0.1)).join(""), cmc: Math.round(avg * 10) / 10, removal: rem, plan };
+  }
   async function deck({ c, id }) {
     const mine = String(id).startsWith("u");
     let d = mine ? (user.decks || []).find((x) => x.id === id) : META.find((x) => x.id === +id) || tourDeck(id);
@@ -1175,7 +1192,7 @@ const Engine = (() => {
     const combos = (await extra("combos.json").catch(() => [])).filter((k) => k.cards.every((n) => inDeck.has(norm(n))))
       .sort((a, b) => b.pop - a.pop).slice(0, 8).map((k) => ({ cards: k.cards, makes: k.makes, steps: k.steps, pre: k.pre, needs: k.needs, mana: k.mana }));
     return { id: d.id, archetype: d.archetype, format: mine ? d.format || "" : d.format, category: mine ? "" : d.category || "", player: d.player, event: d.event, result: d.result, date: d.date, mine, cards, example: !!d.example, note: d.note || "", ...deckInfo(d, owned),
-      guide: mine ? d.guide || "" : "", keys, lands: count(/Land/), creatures: count(/Creature/), combos,
+      guide: mine ? d.guide || "" : "", keys, lands: count(/Land/), creatures: count(/Creature/), combos, auto: autoPlan(main, combos),
       test: mine && !!d.test, results: mine ? d.results || [] : [], built: mine ? d.built || null : null };
   }
 
@@ -1489,17 +1506,25 @@ const Engine = (() => {
       .sort((a, b) => (b.pinned - a.pinned) || b.pct - a.pct || a.name.localeCompare(b.name));
   }
   /** Mazos preconstruidos: búsqueda por nombre, tipo o edición; los empezados primero. */
-  async function precons({ c, q }) {
+  async function precons({ c, q, set, groups }) {
     const all = await extra("precons.json");
     const owned = ownedQtyByOracle(binderOf(c) || 1);
     const text = (q || "").trim().toLowerCase();
-    const rows = all.filter((d) => !text || `${d[1]} ${d[2]} ${d[4]} ${SETS.get(d[4])?.name || ""}`.toLowerCase().includes(text))
+    if (String(groups) === "1") {  // colecciones que tienen mazos preconstruidos (para la cuadrícula)
+      const by = new Map();
+      for (const d of all) {
+        const s = SETS.get(d[4]), g = by.get(d[4]) || { set: d[4], name: s?.name || d[4].toUpperCase(), icon: s?.icon || null, released: s?.released || d[3] || "", decks: 0 };
+        g.decks++; by.set(d[4], g);
+      }
+      return [...by.values()].filter((g) => !text || g.name.toLowerCase().includes(text) || g.set.includes(text)).sort((a, b) => (b.released || "").localeCompare(a.released || ""));
+    }
+    const rows = all.filter((d) => (!set || d[4] === set) && (!text || `${d[1]} ${d[2]} ${d[4]} ${SETS.get(d[4])?.name || ""}`.toLowerCase().includes(text)))
       .map((d) => {
         const { have, total } = deckProgress(d[5], owned);
         return { code: `deck:${d[0]}`, name: d[1], type: d[2], released: d[3], icon: SETS.get(d[4])?.icon || null,
           total, owned: have, pct: Math.round((100 * have) / (total || 1)) };
       });
-    return rows.sort((a, b) => b.pct - a.pct || (b.released || "").localeCompare(a.released || "")).slice(0, 60);
+    return rows.sort((a, b) => b.pct - a.pct || (b.released || "").localeCompare(a.released || "")).slice(0, set ? 500 : 60);
   }
   async function set({ c, code, all }) {
     const id = binderOf(c) || 1;
