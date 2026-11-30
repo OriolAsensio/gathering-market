@@ -28,8 +28,14 @@ const Print = (() => {
     g.fillStyle = grd; rr(34, 34, W - 68, H - 68, 26); g.fill();
     g.strokeStyle = "#d6a84e"; g.lineWidth = 6; rr(46, 46, W - 92, H - 92, 22); g.stroke();
     g.lineWidth = 2; rr(62, 62, W - 124, H - 124, 18); g.stroke();
-    g.save(); g.translate(W / 2, 430); g.rotate(Math.PI / 4); g.lineWidth = 9; g.strokeRect(-115, -115, 230, 230); g.lineWidth = 3; g.strokeRect(-84, -84, 168, 168);
-    g.fillStyle = "rgba(214,168,78,.18)"; g.fillRect(-84, -84, 168, 168); g.restore();
+    // El logo de la web (icon.svg) dibujado a mano, sin su fondo
+    g.save(); g.translate(W / 2 - 165, 430 - 175); g.scale(330 / 64, 330 / 64);
+    g.lineCap = g.lineJoin = "round"; g.lineWidth = 4.2;
+    g.stroke(new Path2D("M11 9v43h44")); g.stroke(new Path2D("M14 49 27 33l9 8 11-14"));
+    g.translate(49, 16); g.rotate((14 * Math.PI) / 180); g.translate(-49, -16);
+    g.fillStyle = "#3a1f14"; g.lineWidth = 2.4; rr(42, 6, 14, 20, 2); g.fill(); g.stroke();
+    g.globalAlpha = 0.55; g.lineWidth = 0.8; rr(44.6, 8.6, 8.8, 14.8, 0.8); g.stroke(); g.globalAlpha = 1;
+    g.fillStyle = "#d6a84e"; g.fill(new Path2D("M49 11.5l2.6 4.5-2.6 4.5-2.6-4.5z")); g.restore();
     g.fillStyle = "#e7c477"; g.textAlign = "center";
     g.font = `700 70px ${font}`; g.fillText("GATHER", W / 2, 720); g.fillText("IN ONE", W / 2, 800);
     g.font = `600 34px ${font}`; g.fillStyle = "#b8862b"; g.fillText("PROXY", W / 2, 900);
