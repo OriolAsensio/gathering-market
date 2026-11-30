@@ -14,9 +14,14 @@ from pauper_meta import get, parse_list
 # Torneos destacados: número que se guarda en "featured", cómo se reconocen (nombre @ tienda) y qué buscar en MTGTop8
 # (el buscador devuelve pocos resultados por búsqueda: "Paupergeddon" solo da los clasificatorios, "Main Event" da el principal).
 FEATURED = [
-    (1, lambda name, place: bool(re.search(r"super", name, re.I) and re.search(r"ingenio|bcn", name + " " + place, re.I)), ["Edición Super"]),
-    (2, lambda name, place: bool(re.search(r"paupergeddon", name, re.I) and re.search(r"main event", name, re.I)), ["Main Event", "Paupergeddon"]),
+    (1, lambda name, place: bool(re.search(r"super", name, re.I) and re.search(r"ingenio|bcn", name + " " + place, re.I)), ["Edición Super"], "PAU"),
+    (2, lambda name, place: bool(re.search(r"paupergeddon", name, re.I) and re.search(r"main event", name, re.I)), ["Main Event", "Paupergeddon"], "PAU"),
+    (3, lambda name, place: bool(re.search(r"ll?iga catalana", name, re.I)), ["Lliga Catalana", "Liga Catalana", "Catalana"], "LE"),
 ]
+# Torneos de todos los formatos (código de MTGTop8 → código de la app) y cuántos recientes se miran de cada uno
+FORMATS = [("PAU", "PAU"), ("ST", "ST"), ("MO", "MO"), ("PI", "PI"), ("LE", "LE"), ("VI", "VI"), ("PREM", "PREM"), ("PEA", "PEA"),
+           ("EDH", "DC"), ("cEDH", "cEDH"), ("HIGH", "HIGH"), ("CHL", "CHL"), ("EXP", "EXP"), ("HI", "HI")]
+RECENT_OTHER = 6
 # Ediciones del Super Pauper (inGenio BCN) encontradas en MTGTop8 (2026-11-27). El buscador de MTGTop8 devuelve muy pocos
 # resultados por búsqueda, así que se guardan aquí y cada día solo se buscan las siguientes ediciones ("46º Edición"…).
 KNOWN_SUPER = {56993: "Super Pauper BCN 16 Edition @ Ingenio BCN Games (Barcelona)", 73163: "30ª Edición Superpauper @ Ingeniobcn (Barcelona)",
@@ -41,9 +46,9 @@ PLAYERS_RE = re.compile(r"(\d+) players")
 BIG_RE = re.compile(r"\bRCQ\b|Regional Championship|World Championship|Pro Tour|Paupergeddon.*Main Event|Showcase|Grand Prix", re.I)
 
 
-def is_featured(name, place):
-    """0 si no es destacado; si lo es, su número (1 Super Pauper, 2 Paupergeddon)."""
-    return next((n for n, match, _ in FEATURED if match(name, place)), 0)
+def is_featured(name, place, fmt="PAU"):
+    """0 si no es destacado; si lo es, su número (1 Super Pauper, 2 Paupergeddon, 3 Lliga Catalana de Legacy)."""
+    return next((n for n, match, _, f in FEATURED if f == fmt and match(name, place)), 0)
 
 
 def save_list(conn, deck_id, archetype, player, event, rank, day):
@@ -55,9 +60,18 @@ def save_list(conn, deck_id, archetype, player, event, rank, day):
         conn.executemany("INSERT OR REPLACE INTO deck_cards VALUES (?,?,?,?)", [(deck_id, n, q, s) for n, q, s in cards])
 
 
-def main(fmt="PAU"):
+def main():
+    for fmt, code in FORMATS:
+        try:
+            scrape(fmt, code)
+        except Exception as e:  # noqa: BLE001 - un formato que falla no para los demás
+            print(f"Torneos {fmt}: no se ha podido leer ({e})")
+
+
+def scrape(fmt="PAU", code="PAU"):
     conn = connect()
     conn.executescript(SCHEMA)
+    recent = RECENT if fmt == "PAU" else RECENT_OTHER
     html = get(f"format?f={fmt}")
     seen, events = set(), []
     for m in EVENT_RE.finditer(html):
@@ -67,23 +81,26 @@ def main(fmt="PAU"):
             events.append((eid, m.group(3).strip(), m.group(4).strip(), f"20{m.group(7)}-{m.group(6)}-{m.group(5)}"))
     # Ediciones del destacado (también las que ya no salen en la portada)
     found = set()
-    found |= {(str(k), v) for k, v in KNOWN_SUPER.items()}
+    if fmt == "PAU":
+        found |= {(str(k), v) for k, v in KNOWN_SUPER.items()}
     # siguientes ediciones del Super Pauper: a partir del número más alto que tenemos
     names = list(KNOWN_SUPER.values()) + [r[0] for r in conn.execute("SELECT name FROM tournaments WHERE featured = 1")]
     last = max([int(m.group(1)) for n in names for m in [re.match(r"(\d+)", n)] if m] or [45])
     super_q = [f"{n}{o} Edición" for n in range(last + 1, last + 3) for o in ("º", "ª")]
-    for n, _, searches in FEATURED:
+    for n, _, searches, ffmt in FEATURED:
+        if ffmt != fmt:
+            continue
         for q in searches + (super_q if n == 1 else []):
             found |= set(re.findall(r"<a href=event\?e=(\d+)[^>]*>([^<]*@[^<]*)</a>",
                                     get(f"search?format={fmt}&event_titre=" + urllib.parse.quote(q.encode("cp1252")))))
     for eid, title in sorted(found):
         name, _, place = title.partition(" @ ")
-        if int(eid) not in seen and is_featured(name, place):
+        if int(eid) not in seen and is_featured(name, place, fmt):
             seen.add(int(eid))
             events.append((int(eid), name.strip(), place.strip(), None))
     new = 0
-    for eid, name, place, day in events[:RECENT] + [e for e in events[RECENT:] if is_featured(e[1], e[2])]:
-        featured = is_featured(name, place)
+    for eid, name, place, day in events[:recent] + [e for e in events[recent:] if is_featured(e[1], e[2], fmt)]:
+        featured = is_featured(name, place, fmt)
         if not conn.execute("SELECT 1 FROM tournaments WHERE id = ?", (eid,)).fetchone():
             page = get(f"event?e={eid}&f={fmt}")
             rows = [(r.group(1).strip(), int(r.group(3)), r.group(4).strip(), r.group(5).strip())
@@ -94,7 +111,7 @@ def main(fmt="PAU"):
                 day = f"20{d.group(3)}-{d.group(2)}-{d.group(1)}" if d else None
             with conn:
                 conn.execute("INSERT INTO tournaments VALUES (?,?,?,?,?,?,?)",
-                             (eid, fmt, name, place, day, featured, int(players.group(1)) if players else None))
+                             (eid, code, name, place, day, featured, int(players.group(1)) if players else None))
                 conn.executemany("INSERT OR IGNORE INTO tournament_decks VALUES (?,?,?,?,?)", [(eid, *r) for r in rows])
             new += 1
             if (featured or BIG_RE.search(name)) and rows:

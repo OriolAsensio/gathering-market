@@ -15,6 +15,26 @@ const LANG = (() => {
 
 const EXACT = [
   // Añadidos 2026-11-25: orden de cartas y textos que faltaban
+  ["Sigue cartas concretas (tuyas o no) y mira cómo cambia su precio. Con", "Follow specific cards (yours or not) and see how their price changes. With", "Segueix cartes concretes (teves o no) i mira com canvia el preu. Amb"],
+  ["pones un precio objetivo (lista de deseos): te aviso cuando baje de ahí. Toca una para verla;", "you set a target price (wishlist): I'll alert you when it drops below. Tap one to see it;", "poses un preu objectiu (llista de desitjos): t'aviso quan baixi d'aquí. Toca'n una per veure-la;"],
+  ["para dejar de seguirla.", "to stop following it.", "per deixar de seguir-la."],
+  ["Torneos", "Tournaments", "Tornejos"],
+  ["Otros", "Others", "Altres"],
+  ["los más jugados (6 % del meta o más)", "the most played (6 % of the meta or more)", "els més jugats (6 % del meta o més)"],
+  ["jugados (2,5-6 %)", "played (2.5-6 %)", "jugats (2,5-6 %)"],
+  ["menos jugados", "less played", "menys jugats"],
+  ["Los arquetipos del meta de Pauper por tiers (según cuánto se juegan en MTGTop8) y, de cada uno, una lista base: lo habitual en sus listas de torneo de los últimos 2 meses. Las listas concretas de cada torneo, en «Torneos».", "Pauper meta archetypes by tier (by how much they're played on MTGTop8) and, for each one, a base list: what's typical in its tournament lists from the last 2 months. The exact list from each tournament is in «Tournaments».", "Els arquetips del meta de Pauper per tiers (segons quant es juguen a MTGTop8) i, de cadascun, una llista base: el que és habitual a les seves llistes de torneig dels últims 2 mesos. Les llistes concretes de cada torneig, a «Tornejos»."],
+  ["Torneo destacado: Lliga Catalana de Legacy", "Featured tournament: Lliga Catalana de Legacy", "Torneig destacat: Lliga Catalana de Legacy"],
+  ["La Lliga Catalana de Legacy (inGenio Games, Barcelona), de MTGTop8. Toca un mazo para ver la lista y qué cartas tienes.", "The Lliga Catalana de Legacy (inGenio Games, Barcelona), from MTGTop8. Tap a deck to see the list and which cards you own.", "La Lliga Catalana de Legacy (inGenio Games, Barcelona), de MTGTop8. Toca una baralla per veure'n la llista i quines cartes tens."],
+  ["Catalunya", "Catalonia", "Catalunya"],
+  ["Gris", "Grey", "Gris"],
+  ["Oval buit", "Empty oval", "Oval buit"],
+  ["Parodia", "Parody", "Paròdia"],
+  ["Moderno", "Modern", "Modern"],
+  ["Vitral", "Stained glass", "Vitrall"],
+  ["Vitral plata", "Silver stained glass", "Vitrall plata"],
+  ["Proxy blanco", "White proxy", "Proxy blanc"],
+  ["Deckmaster pintado", "Painted Deckmaster", "Deckmaster pintat"],
   ["Carta (EE. UU.)", "Letter (US)", "Carta (EUA)"],
   ["Una carta por línea:", "One card per line:", "Una carta per línia:"],
   ["(como en Moxfield, MTGTop8 o Arena). Se suman a las que ya hay.", "(like on Moxfield, MTGTop8 or Arena). They're added to the ones already there.", "(com a Moxfield, MTGTop8 o Arena). Se sumen a les que ja hi ha."],
@@ -1300,7 +1320,7 @@ const RULES = [
   [/^Del (\S+) al (\S+)\. Cardmarket no publica cuántas copias se venden, así que aquí están las que más demanda tienen: suben esta semana \(sin bajar ayer\) y se juegan mucho en el meta de algún formato o en Commander\.$/,
     "From $1 to $2. Cardmarket doesn't publish how many copies sell, so here are the ones in highest demand: rising this week (not falling yesterday) and heavily played in some format's meta or in Commander.",
     "Del $1 al $2. Cardmarket no publica quantes còpies es venen, així que aquí hi ha les que tenen més demanda: pugen aquesta setmana (sense baixar ahir) i es juguen molt al meta d'algun format o a Commander."],
-  [/^en (\d+) mazos? del meta \((.+)\)$/, "in $1 meta deck(s) ($2)", "en $1 baralla(es) del meta ($2)"],
+  [/^en (\d+) mazos? del meta \((.+)\)$/, (m) => `in ${m[1]} meta deck${m[1] === "1" ? "" : "s"} (${m[2]})`, (m) => `en ${m[1]} baralla${m[1] === "1" ? "" : "es"} del meta (${m[2]})`],
   [/^Tienes (\d+)( · tu mazo usa (\d+))? · sobran (\d+)$/, (m) => `You have ${m[1]}${m[2] ? ` · your deck uses ${m[3]}` : ""} · ${m[4]} extra`, (m) => `En tens ${m[1]}${m[2] ? ` · la baralla en fa servir ${m[3]}` : ""} · en sobren ${m[4]}`],
   [/^(.+) c\/u$/, "$1 each", "$1 c/u"],
   [/^(.+): lo que pagaría una tienda o un jugador de torneo \(para ellos (la firma|el alter) cuenta como carta tocada, como SP o HP\)\.$/,
@@ -1341,6 +1361,11 @@ const RULES = [
   [/^¿Qué hacemos con (.+)\?$/, "What do we do with $1?", "Què fem amb $1?"],
   [/^Última revisión en segundo plano: ([^·]+) · (\d+) cartas? vigiladas? · (aún no hay precios nuevos|ninguna se ha movido tanto como pides|(\d+) avisos? enviados?)\.$/, (m) => `Last background check: ${m[1]} · ${m[2]} cards watched · ${m[3] === "aún no hay precios nuevos" ? "no new prices yet" : m[3].startsWith("ninguna") ? "none moved as much as you asked" : `${m[4]} alerts sent`}.`, (m) => `Última revisió en segon pla: ${m[1]} · ${m[2]} cartes vigilades · ${m[3] === "aún no hay precios nuevos" ? "encara no hi ha preus nous" : m[3].startsWith("ninguna") ? "cap no s'ha mogut tant com demanes" : `${m[4]} avisos enviats`}.`],
   [/^Próximo anuncio de baneos: (\d+) de (\w+) de (\d+)$/, (m) => `Next ban announcement: ${MES_EN[m[2]] || m[2]} ${m[1]}, ${m[3]}`, (m) => `Pròxim anunci de prohibicions: ${m[1]} ${MES_CA[m[2]] || m[2]} de ${m[3]}`],
+  [/^Los arquetipos del meta de (.+) por tiers \(según cuánto se juegan en MTGTop8\) y, de cada uno, una lista base: lo habitual en sus listas de torneo\. Las listas concretas, en «Torneos»\.$/, "$1 meta archetypes by tier (by how much they're played on MTGTop8) and, for each one, a base list: what's typical in its tournament lists. The exact lists are in «Tournaments».", "Els arquetips del meta de $1 per tiers (segons quant es juguen a MTGTop8) i, de cadascun, una llista base: el que és habitual a les seves llistes de torneig. Les llistes concretes, a «Tornejos»."],
+  [/^Lista base: lo habitual en (\d+) listas de torneo$/, "Base list: what's typical in $1 tournament lists", "Llista base: el que és habitual en $1 llistes de torneig"],
+  [/^Tier (\d) · Lista base: lo habitual en (\d+) listas de torneo$/, "Tier $1 · Base list: what's typical in $2 tournament lists", "Tier $1 · Llista base: el que és habitual en $2 llistes de torneig"],
+  [/^Aún no hay torneos de (.+)$/, "No $1 tournaments yet", "Encara no hi ha tornejos de $1"],
+  [/^El mazo ganador de los últimos torneos de (.+) en MTGTop8\. Toca un torneo para ver su top\.$/, "The winning deck of the latest $1 tournaments on MTGTop8. Tap a tournament to see its top.", "La baralla guanyadora dels últims tornejos de $1 a MTGTop8. Toca un torneig per veure'n el top."],
 ];
 
 const COL = { en: 1, ca: 2 };

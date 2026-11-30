@@ -1130,9 +1130,11 @@ const Engine = (() => {
       .sort((a, b) => (cheap[oByNorm.get(norm(b))] || 0) - (cheap[oByNorm.get(norm(a))] || 0)).slice(0, 4)
       .map((n) => { const oi = oByNorm.get(norm(n)); return oi != null ? oImage(oi) : null; });
   }
+  // Tier por cuota del meta (paquetes antiguos sin «tier»): 1 si ≥ 6 %, 2 si ≥ 2,5 %, si no 3
+  const tierOf = (d) => (d.share == null || d.category === "Rogue" ? null : d.share >= 6 ? 1 : d.share >= 2.5 ? 2 : 3);
   function decks({ c }) {
     const owned = ownedByName(binderOf(c) || 1);
-    return META.map((d) => ({ id: d.id, format: d.format, archetype: d.archetype, category: d.category, share: d.share, player: d.player, event: d.event,
+    return META.map((d) => ({ id: d.id, format: d.format, archetype: d.archetype, category: d.category, share: d.share, tier: d.tier ?? tierOf(d), base: d.base || 0, player: d.player, event: d.event,
       result: d.result, date: d.date, thumbs: thumbsOf(d), ...deckInfo(d, owned) }));
   }
   /** Torneos: el destacado (Super Pauper de inGenio BCN) y los últimos de Pauper, con el top y las listas que hay. */
@@ -1191,7 +1193,7 @@ const Engine = (() => {
     const inDeck = new Set(cards.map((x) => norm(x.name)));
     const combos = (await extra("combos.json").catch(() => [])).filter((k) => k.cards.every((n) => inDeck.has(norm(n))))
       .sort((a, b) => b.pop - a.pop).slice(0, 8).map((k) => ({ cards: k.cards, makes: k.makes, steps: k.steps, pre: k.pre, needs: k.needs, mana: k.mana }));
-    return { id: d.id, archetype: d.archetype, format: mine ? d.format || "" : d.format, category: mine ? "" : d.category || "", player: d.player, event: d.event, result: d.result, date: d.date, mine, cards, example: !!d.example, note: d.note || "", ...deckInfo(d, owned),
+    return { id: d.id, archetype: d.archetype, format: mine ? d.format || "" : d.format, category: mine ? "" : d.category || "", tier: mine ? null : d.tier ?? tierOf(d), base: d.base || 0, player: d.player, event: d.event, result: d.result, date: d.date, mine, cards, example: !!d.example, note: d.note || "", ...deckInfo(d, owned),
       guide: mine ? d.guide || "" : "", keys, lands: count(/Land/), creatures: count(/Creature/), combos, auto: autoPlan(main, combos),
       test: mine && !!d.test, results: mine ? d.results || [] : [], built: mine ? d.built || null : null };
   }

@@ -37,6 +37,45 @@ def dump(path, data):
     return text
 
 
+
+def tier_of(share):
+    """Tier por cuota del meta (MTGTop8): 1 si ≥ 6 %, 2 si ≥ 2,5 %, si no 3."""
+    if share is None:
+        return None
+    return 1 if share >= 6 else 2 if share >= 2.5 else 3
+
+
+def base_list(lists, main_size=60, side_size=15):
+    """Lista «media» de un arquetipo: cada carta con la cantidad mediana entre sus listas (0 si no la lleva); se ajusta a
+    60 de main y 15 de banquillo quitando o añadiendo las cartas menos/más habituales."""
+    out = []
+    for side, size in ((0, main_size), (1, side_size)):
+        qty = {}
+        for l in lists:
+            for n, q, sb in l:
+                if sb == side:
+                    qty.setdefault(n, [0] * len(lists))
+        for i, l in enumerate(lists):
+            for n, q, sb in l:
+                if sb == side:
+                    qty[n][i] += q
+        avg = {n: sum(v) / len(v) for n, v in qty.items()}
+        med = {n: sorted(v)[len(v) // 2] for n, v in qty.items()}
+        chosen = {n: q for n, q in med.items() if q > 0}
+        total = sum(chosen.values())
+        if total and any(sum(q for _, q, sb in l if sb == side) for l in lists):
+            want = size if side == 0 else min(size, round(sum(sum(q for _, q, sb in l if sb == side) for l in lists) / len(lists)))
+            while total > want:  # quitar copias de lo menos habitual
+                n = min(chosen, key=lambda k: (avg[k] - chosen[k] + 0.0, avg[k]))
+                chosen[n] -= 1; total -= 1
+                if not chosen[n]:
+                    del chosen[n]
+            while total < want:  # añadir lo más habitual que quedaba
+                n = max(qty, key=lambda k: avg[k] - chosen.get(k, 0))
+                chosen[n] = chosen.get(n, 0) + 1; total += 1
+        out += [[n, q, side] for n, q in sorted(chosen.items())]
+    return out
+
 def main(out=None):
     out = Path(out or ROOT / "app" / "pack")  # por defecto, la copia que usan el servidor local y el APK
     out.mkdir(parents=True, exist_ok=True)
@@ -122,18 +161,29 @@ def main(out=None):
                            AND set_type NOT IN ('token', 'memorabilia', 'minigame', 'treasure_chest')""").fetchall()
     dump(out / "sets.json", [list(s) for s in sets])
 
-    # --- Meta (última foto de cada formato).
+    # --- Meta (última foto de cada formato): de cada arquetipo, una LISTA BASE (lo que llevan la mayoría de sus listas de
+    # torneo, con las copias más habituales) y su tier según la cuota del meta. Si solo hay una lista, esa.
     meta = []
-    for fmt, arch_id, arch, cat, share, deck_id in conn.execute(
-            "SELECT format, archetype_id, archetype, category, share, deck_id FROM meta m "
+    SINGLETON = {"DC", "cEDH", "HIGH", "CHL"}
+    for fmt, arch_id, arch, cat, share, deck_id, mday in conn.execute(
+            "SELECT format, archetype_id, archetype, category, share, deck_id, day FROM meta m "
             "WHERE day = (SELECT max(day) FROM meta WHERE format = m.format) ORDER BY format, share DESC"):
         d = conn.execute("SELECT player, event, result, date FROM decks WHERE id = ?", (deck_id,)).fetchone()
         if not d:
             continue  # lista que no se pudo bajar
         cards = conn.execute("SELECT name, qty, sideboard FROM deck_cards WHERE deck_id = ? ORDER BY sideboard, name",
                              (deck_id,)).fetchall()
-        meta.append(dict(id=deck_id, format=fmt, archetype=html.unescape(arch), category=cat, share=share, player=html.unescape(d[0] or ""), event=html.unescape(d[1] or ""),
-                         result=d[2], date=d[3], cards=[list(c) for c in cards]))
+        ids = [r[0] for r in conn.execute("SELECT deck_id FROM meta_lists WHERE format = ? AND day = ? AND archetype_id = ?", (fmt, mday, arch_id))]
+        lists = [conn.execute("SELECT name, qty, sideboard FROM deck_cards WHERE deck_id = ?", (i,)).fetchall() for i in ids]
+        lists = [l for l in lists if l]
+        base = None
+        if len(lists) >= 2 and fmt not in SINGLETON and cat != "Rogue":
+            base = base_list(lists)
+        entry = dict(id=deck_id, format=fmt, archetype=html.unescape(arch), category=cat, share=share, tier=tier_of(share) if cat != "Rogue" else None,
+                     player=html.unescape(d[0] or ""), event=html.unescape(d[1] or ""), result=d[2], date=d[3], cards=[list(c) for c in cards])
+        if base:
+            entry.update(cards=base, base=len(lists), player="", result="", event=f"Lista base: lo habitual en {len(lists)} listas de torneo")
+        meta.append(entry)
     # Formatos sin meta de torneo (Dandân, Value Vintage…): mazos de ejemplo escritos a mano.
     examples = json.loads((ROOT / "pipeline" / "example_decks.json").read_text(encoding="utf-8"))
     for i, d in enumerate(examples):
@@ -171,9 +221,13 @@ def main(out=None):
     # --- Torneos: los 12 más recientes y todas las ediciones del destacado.
     tours = []
     if "tournaments" in {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}:
-        for eid, fmt, name, place, tday, featured, players in conn.execute(
-                "SELECT * FROM tournaments WHERE featured > 0 OR id IN (SELECT id FROM tournaments ORDER BY date DESC, id DESC LIMIT 12) "
-                "ORDER BY date DESC, id DESC"):
+        per_fmt = {}
+        keep = []
+        for row in conn.execute("SELECT * FROM tournaments ORDER BY date DESC, id DESC"):  # los 12 últimos de cada formato y los destacados
+            per_fmt[row[1]] = per_fmt.get(row[1], 0) + 1
+            if row[5] or per_fmt[row[1]] <= 12:
+                keep.append(row)
+        for eid, fmt, name, place, tday, featured, players in keep:
             top = []
             for rank, deck_id, arch, player in conn.execute(
                     "SELECT rank, deck_id, archetype, player FROM tournament_decks WHERE event_id = ? ORDER BY rowid LIMIT 16", (eid,)):

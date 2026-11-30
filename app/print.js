@@ -38,7 +38,9 @@ const Print = (() => {
   // Dorsos que vienen con la app (print-assets/). No va el dorso oficial de Magic: con él un proxy no se distingue de una carta real.
   const BACKS = [["back-gather", "Gather in One"], ["back-gather-pixel", "Gather pixel"], ["back-proxy-playtest", "Proxy Playtest"], ["back-proxy-blanco", "Proxy blanco"],
     ["back-pintado", "Deckmaster pintado"], ["back-pixel", "Pixel"], ["back-modern", "Moderno"], ["back-vitral", "Vitral"], ["back-vitral-plata", "Vitral plata"],
-    ["back-cardmaster", "Cardmaster"], ["back-cursedland", "Cursedland"], ["back-cardmarket-fan", "Cardmarket Fan"], ["back-jerking", "Parodia"]];
+    ["back-cardmaster", "Cardmaster"], ["back-cursedland", "Cursedland"], ["back-cardmarket-fan", "Cardmarket Fan"], ["back-jerking", "Parodia"],
+    ["back-catalunya", "Catalunya"], ["back-cabro-rock", "Cabró Rock"], ["back-canet-rock", "Canet Rock"], ["back-auxili-negre", "Auxili"], ["back-auxili-arbre", "Auxili (arbre)"],
+    ["back-ska-p", "Ska-P"], ["back-antifa", "Antifa"], ["back-italia", "Italia"], ["back-camel", "Camel"], ["back-marlboro", "Marlboro"], ["back-gris", "Gris"], ["back-oval-buit", "Oval buit"]];
   const backSrc = () => (opt.back === "app" ? appBack() : opt.back === "custom" ? backCustom : opt.back.startsWith("back-") ? `print-assets/${opt.back}.jpg` : "");
   const persist = () => { keep("printList", list); keep("printOpt", opt); };
   const srcOf = (x) => (String(x.img || "").startsWith("custom:") ? customs[x.img.slice(7)] : x.img) || "";

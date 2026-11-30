@@ -781,7 +781,7 @@ async function addSheet(candidates, opts = {}) {
 // ---------- Mazos: los míos y el meta de Pauper ----------
 const deckCard = (d) => `
   <button class="item deck" data-id="${esc(d.id)}">
-    <div class="deck-head"><span class="deck-name">${esc(d.archetype)}</span>${d.share != null ? `<span class="share">${d.share}%</span>` : ""}${d.test ? `<span class="share">${d.games ? `${d.wins}/${d.games} ganadas` : "sin jugar"}</span>` : ""}</div>
+    <div class="deck-head"><span class="deck-name">${d.tier ? `<span class="tier t${d.tier}">Tier ${d.tier}</span>` : ""}${esc(d.archetype)}</span>${d.share != null ? `<span class="share">${d.share}%</span>` : ""}${d.test ? `<span class="share">${d.games ? `${d.wins}/${d.games} ganadas` : "sin jugar"}</span>` : ""}</div>
     <div class="item-meta"><span class="chip">${esc(d.category)}</span>${euro(d.price)} el mazo
       ${d.result ? `· ${d.result === "1" ? `${ico("trophy")}Ganadora` : `${esc(d.result)}º`}${d.event ? ` en ${esc(d.event)}` : ""}` : ""}</div>
     <div class="thumbs">${d.thumbs.filter(Boolean).map((src) => `<img loading="lazy" src="${esc(src)}" alt="">`).join("")}</div>
@@ -863,26 +863,30 @@ views.decks = async () => {
       return bind(body);
     }
     // Pauper: el meta o los ganadores de torneos (con el destacado, el Super Pauper de inGenio BCN)
-    const metaView = tab === "PAU" ? store("pauView") || "meta" : "meta";
-    const viewSeg = tab === "PAU" ? `<div class="seg" id="pau-view"><button data-v="meta" class="${metaView === "meta" ? "on" : ""}">${ico("meta")}Meta</button><button data-v="wins" class="${metaView === "wins" ? "on" : ""}">${ico("trophy")}Ganadores de torneos</button></div>` : "";
+    // Meta (mazos base por tiers) o Torneos (los últimos de MTGTop8), en todos los formatos con torneos
+    const hasTours = !EXAMPLE_FORMATS[tab];
+    const metaView = hasTours ? store("pauView") || "meta" : "meta";
+    const viewSeg = hasTours ? `<div class="seg" id="pau-view"><button data-v="meta" class="${metaView === "meta" ? "on" : ""}">${ico("meta")}Meta</button><button data-v="wins" class="${metaView === "wins" ? "on" : ""}">${ico("trophy")}Torneos</button></div>` : "";
     const bindView = () => body.querySelectorAll("#pau-view button").forEach((b) => (b.onclick = () => { store("pauView", b.dataset.v); draw(); }));
     if (metaView === "wins") {
       body.innerHTML = `${viewSeg}<div id="wins">${skeleton(4)}</div>`;
       bindView();
-      return winnersView($("#wins", body));
+      return winnersView($("#wins", body), tab);
     }
     // Rogue: mazos propios de la gente que han quedado bien en torneos (MTGTop8, "Other") y los tuyos de este formato
     const BUILD_FMT = { pauper: "PAU", standard: "ST" }, rogue = state.deckSort === "rogue";
     const list = rogue ? [...decks.filter((d) => d.format === tab && d.category === "Rogue"), ...mine.filter((d) => (BUILD_FMT[d.format] || d.format) === tab)]
       : decks.filter((d) => d.format === tab && d.category !== "Rogue");
     body.innerHTML = `${viewSeg}${FORMAT_INFO[tab] && !EXAMPLE_FORMATS[tab] ? `<div class="format-info">${ico("book")}${esc(FORMAT_INFO[tab])}</div>` : ""}<div class="hint">${EXAMPLE_FORMATS[tab] ? EXAMPLE_FORMATS[tab] : tab === "PAU"
-      ? `De cada arquetipo, la lista mejor clasificada (la ganadora si la hay) de los últimos 2 meses en MTGTop8. "Weenie White" es el mono blanco (Convoke, Kor Skyfisher…).`
-      : `Los arquetipos más jugados de ${META_FORMATS[tab]} en MTGTop8 y, de cada uno, la lista mejor clasificada (la ganadora si la hay).`}</div>
+      ? `Los arquetipos del meta de Pauper por tiers (según cuánto se juegan en MTGTop8) y, de cada uno, una lista base: lo habitual en sus listas de torneo de los últimos 2 meses. Las listas concretas de cada torneo, en «Torneos».`
+      : `Los arquetipos del meta de ${META_FORMATS[tab]} por tiers (según cuánto se juegan en MTGTop8) y, de cada uno, una lista base: lo habitual en sus listas de torneo. Las listas concretas, en «Torneos».`}</div>
       <div class="seg" id="deck-sort">
         <button data-s="meta">Más jugados</button><button data-s="owned">Puedo montar</button><button data-s="cheap">Más baratos</button><button data-s="missing">Me falta menos €</button><button data-s="rogue">Rogue</button>
       </div>
       ${rogue ? `<div class="hint">Mazos propios de la gente (no son de ningún arquetipo conocido) que han quedado bien en torneos de MTGTop8, y los tuyos de este formato. Ábrelos para ver la lista y cómo se juegan.</div>` : ""}
-      ${list.length ? `<div class="list">${[...list].sort(sorters[rogue ? "owned" : state.deckSort]).map(deckCard).join("")}</div>`
+      ${list.length ? (state.deckSort === "meta" && !rogue && list.some((d) => d.tier)
+        ? [1, 2, 3, null].map((tr) => { const ds = list.filter((d) => (d.tier || null) === tr).sort(sorters.meta); return ds.length ? `<h2 class="tier-head">${tr ? `Tier ${tr}` : "Otros"}<span class="sub">${tr === 1 ? "los más jugados (6 % del meta o más)" : tr === 2 ? "jugados (2,5-6 %)" : tr === 3 ? "menos jugados" : ""}</span></h2><div class="list">${ds.map(deckCard).join("")}</div>` : ""; }).join("")
+        : `<div class="list">${[...list].sort(sorters[rogue ? "owned" : state.deckSort]).map(deckCard).join("")}</div>`)
         : rogue ? `<div class="empty"><strong>Aún no hay mazos rogue de ${esc(META_FORMATS[tab])}</strong>Se bajan con el meta, dos veces al día. Los tuyos salen aquí si les pones este formato al editarlos.</div>`
         : `<div class="empty"><strong>Aún no hay datos del meta</strong>Se descargan dos veces al día (los formatos nuevos pueden tardar una vuelta).</div>`}`;
     bindView();
@@ -897,9 +901,11 @@ views.decks = async () => {
 };
 
 /* Ganadores de torneos: primero el destacado (Super Pauper de inGenio BCN, top 8 con jugador y lista) y luego los últimos torneos. */
-async function winnersView(box) {
-  const tours = await api("/api/tournaments");
-  if (!tours.length) { box.innerHTML = `<div class="empty"><strong>Aún no hay torneos</strong>Se descargan con el meta, dos veces al día.</div>`; return; }
+async function winnersView(box, format = "PAU") {
+  let tours = await api("/api/tournaments");
+  const all = tours;
+  tours = all.filter((t) => (t.format || "PAU") === format);
+  if (!tours.length) { box.innerHTML = `<div class="empty"><strong>Aún no hay torneos de ${esc(META_FORMATS[format] || format)}</strong>Se descargan con el meta, dos veces al día.</div>`; return; }
   const fdate = (d) => (d ? new Date(d).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" }) : "");
   const place = (r) => (r === "1" ? `${ico("trophy")}1º` : `${esc(r)}º`);
   const deckRow = (d) => `<button class="item tour-row" ${d.has_list ? `data-id="${esc(d.id)}"` : "disabled"}>
@@ -908,7 +914,8 @@ async function winnersView(box) {
       ${d.has_list ? `<div class="item-side"><div class="price">${euro(d.price)}</div></div>` : ""}</button>`;
   const recent = tours.filter((t) => !t.featured);
   const SERIES = [[1, "Torneo destacado: Super Pauper", "El Super Pauper de inGenio BCN Games (Barcelona), de MTGTop8. Toca un mazo para ver la lista y qué cartas tienes."],
-    [2, "Torneo destacado: Paupergeddon", "El Paupergeddon de Lucca (Italia), el torneo de Pauper más grande del mundo. Toca un mazo para ver la lista."]];
+    [2, "Torneo destacado: Paupergeddon", "El Paupergeddon de Lucca (Italia), el torneo de Pauper más grande del mundo. Toca un mazo para ver la lista."],
+    [3, "Torneo destacado: Lliga Catalana de Legacy", "La Lliga Catalana de Legacy (inGenio Games, Barcelona), de MTGTop8. Toca un mazo para ver la lista y qué cartas tienes."]];
   const tourCard = (t) => `<div class="tour-card featured"><div class="tour-head"><b>${esc(t.name)}</b><span class="sub">${fdate(t.date)}${t.players ? ` · ${t.players} jugadores` : ""}</span></div>
         <div class="list">${t.top.slice(0, 8).map(deckRow).join("")}</div></div>`;
   box.innerHTML = `${SERIES.map(([n, title, hint]) => {
@@ -918,7 +925,7 @@ async function winnersView(box) {
         ${ts.length > 1 ? `<details class="guide"><summary>Ediciones anteriores (${ts.length - 1})</summary><div class="list">${ts.slice(1).map((t) => `<button class="item tour-open" data-t="${t.id}"><div class="item-main"><div class="item-title">${esc(t.name)}</div>
           <div class="item-meta">${fdate(t.date)}${t.players ? ` · ${t.players} jugadores` : ""}</div>${t.top[0] ? `<div class="item-meta"><span class="chip gold">${ico("trophy")}${esc(t.top[0].archetype)}</span>${esc(t.top[0].player)}</div>` : ""}</div></button>`).join("")}</div></details>` : ""}` : "";
     }).join("")}
-    <h2>Últimos torneos</h2><div class="hint">El mazo ganador de los últimos torneos de Pauper en MTGTop8. Toca un torneo para ver su top.</div>
+    <h2>Últimos torneos</h2><div class="hint">El mazo ganador de los últimos torneos de ${esc(META_FORMATS[format] || format)} en MTGTop8. Toca un torneo para ver su top.</div>
     <div class="list">${recent.map((t) => {
       const w = t.top[0];
       return `<button class="item tour-open" data-t="${t.id}"><div class="item-main"><div class="item-title">${esc(t.name)}</div>
@@ -1029,7 +1036,7 @@ async function deckSheet(id, keep = null) {
   const missing = d.cards.filter((c) => !c.basic && c.have < c.qty).map((c) => `${c.qty - c.have} ${c.name}`);
   body.innerHTML = `
     <h3>${esc(d.archetype)}</h3>${d.note && d.note !== g ? `<div class="hint">${esc(d.note).replace(/\n/g, "<br>")}</div>` : ""}
-    <div class="sub">${d.example ? `Mazo de ejemplo · ${esc(d.event)}` : d.mine ? esc(d.event) : `${esc(d.player)} · ${d.result === "1" ? `${ico("trophy")}Ganadora` : `${esc(d.result)}º`} en ${esc(d.event)} · ${esc(d.date)}`}</div>
+    <div class="sub">${d.example ? `Mazo de ejemplo · ${esc(d.event)}` : d.mine ? esc(d.event) : d.base ? `${d.tier ? `Tier ${d.tier} · ` : ""}${esc(d.event)}` : `${esc(d.player)} · ${d.result === "1" ? `${ico("trophy")}Ganadora` : `${esc(d.result)}º`} en ${esc(d.event)} · ${esc(d.date)}`}</div>
     <div class="stats">
       <div class="stat"><b>${euro(d.price)}</b><span>Precio del mazo</span></div>
       <div class="stat"><b>${d.owned_pct}%</b><span>Lo tienes</span></div>
