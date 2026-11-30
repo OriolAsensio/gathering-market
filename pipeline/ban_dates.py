@@ -4,7 +4,10 @@ Cada anuncio oficial termina con "the next banned and restricted announcement wi
 Se guarda esa fecha; cuando llega, se lee el anuncio de ese día (su dirección sigue siempre el mismo
 patrón) y de ahí sale la siguiente. Las cartas baneadas las detecta ingest_prices.py con Scryfall.
 Avisos: al conocer la fecha, 3 días antes y el mismo día.
+Además, el día del anuncio (y los 3 siguientes) se leen los cambios del propio anuncio de Wizards («X is banned» por formato)
+y se publican al momento, sin esperar a que Scryfall actualice la legalidad (tarda días).
 """
+import html as htmlmod
 import re
 import urllib.request
 from datetime import date, datetime, timedelta
@@ -20,6 +23,40 @@ MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto
 
 def slug(d: date):
     return f"{d.strftime('%B').lower()}-{d.day}-{d.year}"
+
+
+FORMATS_ES = {"Standard": "Estándar", "Pioneer": "Pioneer", "Modern": "Modern", "Legacy": "Legacy", "Vintage": "Vintage", "Pauper": "Pauper",
+              "Commander": "Commander", "Historic": "Historic", "Timeless": "Timeless", "Explorer": "Explorer", "Alchemy": "Alchemy",
+              "Brawl": "Brawl", "Competitive Brawl": "Brawl competitivo", "Premodern": "Premodern"}
+CHANGE = re.compile(r"^is (banned as a commander|banned|unbanned|restricted|unrestricted|rebalanced)\.?$")
+
+
+def changes_from(page_slug):
+    """Cambios del anuncio: [(formato, carta, banned|unbanned|restricted|unrestricted|banned as a commander)]."""
+    try:
+        with urllib.request.urlopen(urllib.request.Request(URL.format(page_slug), headers=UA), timeout=30) as r:
+            page = r.read().decode("utf-8", "replace")
+    except Exception:
+        return []
+    text = re.sub(r"<script[\s\S]*?</script>|<style[\s\S]*?</style>", "", page)
+    lines = [l.strip() for l in htmlmod.unescape(re.sub(r"<[^>]+>", "\n", text)).split("\n") if l.strip()]
+    if "Changes effective" not in " ".join(lines):
+        return []
+    start = next((i for i, l in enumerate(lines) if re.match(r"^(Standard|Pioneer|Modern)$", l)), None)
+    if start is None:
+        return []
+    out, fmt = [], None
+    for i in range(start, len(lines)):
+        l = lines[i]
+        if l.startswith("Changes effective"):
+            break
+        if l in FORMATS_ES:
+            fmt = l
+            continue
+        m = CHANGE.match(l)
+        if m and fmt and i > 0 and lines[i - 1] not in FORMATS_ES and m.group(1) != "rebalanced":
+            out.append((fmt, lines[i - 1], m.group(1)))
+    return out
 
 
 def next_date_from(page_slug):
@@ -57,6 +94,19 @@ def main():
             add_event(conn, today.isoformat(), "bans",
                       "📅 Hoy hay anuncio de baneos" if nxt == today else f"📅 Anuncio de baneos el {when}",
                       "Las cartas baneadas aparecerán aquí en cuanto Scryfall las actualice.")
+        # El anuncio ya publicado (hoy o hace poco): sus cambios, al momento
+        last = date.fromisoformat(row[0]) if row else None
+        for d in {x for x in (last, nxt) if x and timedelta(0) <= today - x <= timedelta(days=3)}:
+            n = 0
+            for fmt, card, what in changes_from(slug(d)):
+                f = FORMATS_ES.get(fmt, fmt)
+                title = {"banned": f"🚫 Baneada en {f}: {card}", "banned as a commander": f"🚫 Baneada como comandante en {f}: {card}",
+                         "restricted": f"⚠️ Restringida en {f}: {card}", "unbanned": f"✅ Desbaneada en {f}: {card}",
+                         "unrestricted": f"✅ Ya no está restringida en {f}: {card}"}[what]
+                if not conn.execute("SELECT 1 FROM events WHERE title = ?", (title,)).fetchone():
+                    add_event(conn, today.isoformat(), "ban", title, f"Anuncio de Wizards del {d.day} de {MESES[d.month - 1]} de {d.year}.")
+                    n += 1
+            print(f"Baneos: {n} cambios nuevos del anuncio del {d}.")
     print(f"Baneos: próximo anuncio el {nxt}.")
 
 

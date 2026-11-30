@@ -15,6 +15,7 @@ const LANG = (() => {
 
 const EXACT = [
   // Añadidos 2026-11-25: orden de cartas y textos que faltaban
+  ["Datos actualizados", "Data updated", "Dades actualitzades"],
   ["Sigue cartas concretas (tuyas o no) y mira cómo cambia su precio. Con", "Follow specific cards (yours or not) and see how their price changes. With", "Segueix cartes concretes (teves o no) i mira com canvia el preu. Amb"],
   ["pones un precio objetivo (lista de deseos): te aviso cuando baje de ahí. Toca una para verla;", "you set a target price (wishlist): I'll alert you when it drops below. Tap one to see it;", "poses un preu objectiu (llista de desitjos): t'aviso quan baixi d'aquí. Toca'n una per veure-la;"],
   ["para dejar de seguirla.", "to stop following it.", "per deixar de seguir-la."],
@@ -1366,6 +1367,12 @@ const RULES = [
   [/^Tier (\d) · Lista base: lo habitual en (\d+) listas de torneo$/, "Tier $1 · Base list: what's typical in $2 tournament lists", "Tier $1 · Llista base: el que és habitual en $2 llistes de torneig"],
   [/^Aún no hay torneos de (.+)$/, "No $1 tournaments yet", "Encara no hi ha tornejos de $1"],
   [/^El mazo ganador de los últimos torneos de (.+) en MTGTop8\. Toca un torneo para ver su top\.$/, "The winning deck of the latest $1 tournaments on MTGTop8. Tap a tournament to see its top.", "La baralla guanyadora dels últims tornejos de $1 a MTGTop8. Toca un torneig per veure'n el top."],
+  [/^(🚫 )?Baneada como comandante en (.+?): (.+)$/, (m) => `${m[1] || ""}Banned as a commander in ${m[2] === "Brawl competitivo" ? "Competitive Brawl" : m[2]}: ${m[3]}`, (m) => `${m[1] || ""}Prohibida com a comandant a ${m[2] === "Brawl competitivo" ? "Brawl competitiu" : m[2]}: ${m[3]}`],
+  [/^(🚫 )?Baneada en (.+?): (.+)$/, (m) => `${m[1] || ""}Banned in ${FMT_EN[m[2]] || m[2]}: ${m[3]}`, (m) => `${m[1] || ""}Prohibida a ${FMT_CA[m[2]] || m[2]}: ${m[3]}`],
+  [/^(✅ )?Desbaneada en (.+?): (.+)$/, (m) => `${m[1] || ""}Unbanned in ${FMT_EN[m[2]] || m[2]}: ${m[3]}`, (m) => `${m[1] || ""}Desprohibida a ${FMT_CA[m[2]] || m[2]}: ${m[3]}`],
+  [/^(✅ )?Ya no está restringida en (.+?): (.+)$/, (m) => `${m[1] || ""}No longer restricted in ${FMT_EN[m[2]] || m[2]}: ${m[3]}`, (m) => `${m[1] || ""}Ja no està restringida a ${FMT_CA[m[2]] || m[2]}: ${m[3]}`],
+  [/^Restringida en (.+?): (.+)$/, (m) => `Restricted in ${FMT_EN[m[1]] || m[1]}: ${m[2]}`, (m) => `Restringida a ${FMT_CA[m[1]] || m[1]}: ${m[2]}`],
+  [/^Anuncio de Wizards del (\d+) de (\w+) de (\d+)\.$/, (m) => `Wizards announcement of ${MES_EN[m[2]] || m[2]} ${m[1]}, ${m[3]}.`, (m) => `Anunci de Wizards del ${m[1]} ${MES_CA[m[2]] || m[2]} de ${m[3]}.`],
 ];
 
 const COL = { en: 1, ca: 2 };

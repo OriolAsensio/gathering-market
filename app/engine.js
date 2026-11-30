@@ -3171,5 +3171,10 @@ const Engine = (() => {
     await saveUser();
   }
 
-  return { load, call, exportUser, importUser, get day() { return loaded ? PR.day : null; }, set onSave(fn) { onSaved = fn; } };
+  /** ¿Hay datos nuevos publicados (precios del día o avisos/meta)? Para recargar al volver a la app sin cerrarla. */
+  async function needsUpdate() {
+    try { const v = JSON.parse(await fetchText("version.json")); return v.day !== VERSION?.day || v.live_version !== VERSION?.live_version; }
+    catch { return false; }
+  }
+  return { load, call, needsUpdate, exportUser, importUser, get day() { return loaded ? PR.day : null; }, set onSave(fn) { onSaved = fn; } };
 })();

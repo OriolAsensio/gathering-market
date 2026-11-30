@@ -171,12 +171,11 @@ def main(force: bool = False):
                 old, label = before.get((name, fmt)), BAN_FORMATS[fmt]
                 if not old or old == status:
                     continue
-                if status == "banned":
-                    add_event(conn, day, "ban", f"🚫 Baneada en {label}: {name}")
-                elif status == "restricted":
-                    add_event(conn, day, "ban", f"⚠️ Restringida en {label}: {name}")
-                elif status == "legal":
-                    add_event(conn, day, "unban", f"✅ Desbaneada en {label}: {name}")
+                title = {"banned": f"🚫 Baneada en {label}: {name}", "restricted": f"⚠️ Restringida en {label}: {name}",
+                         "legal": f"✅ Desbaneada en {label}: {name}"}.get(status)
+                # si ya salió del anuncio de Wizards (ban_dates.py), no repetirlo cuando Scryfall se pone al día
+                if title and not conn.execute("SELECT 1 FROM events WHERE title = ?", (title,)).fetchone():
+                    add_event(conn, day, "unban" if status == "legal" else "ban", title)
         if now_status:
             conn.execute("DELETE FROM legal_status")
             conn.executemany("INSERT INTO legal_status VALUES (?,?,?)", ((n, f, s) for (n, f), s in now_status.items()))

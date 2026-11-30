@@ -24,13 +24,14 @@ addEventListener("syncCollection", (resolve, reject, args) => {
     CapacitorKV.set("alert", JSON.stringify(args?.alert || { pct: 10, min: 50 }));
     CapacitorKV.set("cardsVersion", args?.cardsVersion || "");
     if (args?.day && !kv("lastDay")) CapacitorKV.set("lastDay", args.day);  // no avisar de lo que ya se ve al abrir
-    if (args?.lastEvent != null && !kv("lastEvent")) CapacitorKV.set("lastEvent", String(args.lastEvent));
+    // la app ya ha avisado (o enseñado) hasta este aviso: no repetirlo desde aquí
+    if (args?.lastEvent != null) CapacitorKV.set("lastEvent", String(Math.max(+kv("lastEvent") || 0, +args.lastEvent || 0)));
     resolve();
   } catch (e) { reject(e); }
 });
 
 // Botón «Probar aviso» de la app: comprueba que la tarea y los permisos de notificación funcionan.
-addEventListener("status", (resolve) => { try { resolve(JSON.parse(kv("status") || "{}")); } catch { resolve({}); } });
+addEventListener("status", (resolve) => { try { resolve({ ...JSON.parse(kv("status") || "{}"), lastEvent: +kv("lastEvent") || 0 }); } catch { resolve({}); } });
 
 addEventListener("testNotify", (resolve) => { notify("Avisos activados", "Así te llegará cuando una carta tuya suba o baje."); resolve(); });
 

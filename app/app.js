@@ -3096,6 +3096,7 @@ async function boot() {
     });
     // En Android, la tarea en segundo plano ya avisa de los precios: aquí solo lo demás (colecciones que salen hoy…)
     for (const a of r.alerts) if (!(Runner && (a.kind === "price" || a.kind === "wish" || a.kind === "spike"))) notifyLocal(a);  // en Android ya avisa la tarea en segundo plano
+    notifyNewEvents();
     if (r.offline) toast("Sin conexión: usando los últimos precios guardados");
     await unlock();
   } catch (err) {
@@ -3178,6 +3179,33 @@ async function syncRunner() {
   try { await Runner.dispatchEvent({ label: "app.gatheringmarket.prices", event: "syncCollection", details: await Engine.call("/api/watchids") }); }
   catch { /* sin tarea en segundo plano (navegador o APK antiguo) */ }
 }
+
+// Avisos generales nuevos (baneos, colecciones, torneos grandes, cartas que se disparan) como notificación del móvil al abrir
+// o volver a la app: así llegan aunque Android no deje correr la tarea en segundo plano. La primera vez solo se marca dónde vamos.
+async function notifyNewEvents() {
+  try {
+    const st = Runner ? await Runner.dispatchEvent({ label: "app.gatheringmarket.prices", event: "status", details: {} }).catch(() => null) : null;
+    let last = Math.max(+(store("notifiedEvent") || 0), +(st?.lastEvent || 0));
+    const ev = (await api("/api/events")).filter((e) => +e.id && e.kind !== "price" && e.kind !== "wish");
+    const top = Math.max(0, ...ev.map((e) => +e.id));
+    if (last) for (const e of ev.filter((x) => +x.id > last).sort((a, b) => a.id - b.id).slice(-6)) notifyLocal(e);
+    store("notifiedEvent", String(Math.max(last, top)));
+    syncRunner();
+  } catch { /* sin avisos */ }
+}
+// Volver a la app (sin cerrarla): si se han publicado datos nuevos, se recargan y se avisa
+async function refreshIfNew() {
+  if (!(await Engine.needsUpdate())) return;
+  try {
+    const r = await Engine.load(() => {});
+    for (const a of r.alerts) if (!(Runner && (a.kind === "price" || a.kind === "wish" || a.kind === "spike"))) notifyLocal(a);
+    await notifyNewEvents();
+    loadSummary(); if ($("#sheet").hidden) render();
+    toast("Datos actualizados");
+  } catch { /* se queda con lo que había */ }
+}
+if (Native) Native.App?.addListener("resume", refreshIfNew);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !Native) refreshIfNew(); });
 
 // Notificación del sistema (en la app de Android); en el navegador no hace nada.
 function notifyLocal(e) {
