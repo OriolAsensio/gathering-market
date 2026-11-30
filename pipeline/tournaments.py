@@ -21,7 +21,11 @@ FEATURED = [
 # Torneos de todos los formatos (código de MTGTop8 → código de la app) y cuántos recientes se miran de cada uno
 FORMATS = [("PAU", "PAU"), ("ST", "ST"), ("MO", "MO"), ("PI", "PI"), ("LE", "LE"), ("VI", "VI"), ("PREM", "PREM"), ("PEA", "PEA"),
            ("EDH", "DC"), ("cEDH", "cEDH"), ("HIGH", "HIGH"), ("CHL", "CHL"), ("EXP", "EXP"), ("HI", "HI")]
-RECENT_OTHER = 6
+RECENT_OTHER = 60       # (todos los de las páginas que se leen)
+PAGES = 3               # páginas de torneos de MTGTop8 por formato (~15 torneos cada una)
+NEW_PER_RUN = 4         # torneos nuevos por formato y vuelta (cada uno son 5 s + sus listas): el resto, en las siguientes
+TOP_LISTS = 4           # listas que se bajan de cada torneo (las del top 4)
+LIST_BUDGET = 16        # listas nuevas por formato y vuelta (también las que faltan de torneos ya guardados)
 # Ediciones del Super Pauper (inGenio BCN) encontradas en MTGTop8 (2026-11-27). El buscador de MTGTop8 devuelve muy pocos
 # resultados por búsqueda, así que se guardan aquí y cada día solo se buscan las siguientes ediciones ("46º Edición"…).
 KNOWN_SUPER = {56993: "Super Pauper BCN 16 Edition @ Ingenio BCN Games (Barcelona)", 73163: "30ª Edición Superpauper @ Ingeniobcn (Barcelona)",
@@ -71,8 +75,16 @@ def main():
 def scrape(fmt="PAU", code="PAU"):
     conn = connect()
     conn.executescript(SCHEMA)
-    recent = RECENT if fmt == "PAU" else RECENT_OTHER
+    recent = RECENT_OTHER
     html = get(f"format?f={fmt}")
+    # Más páginas de torneos (más antiguos): ?f=LE&meta=34&cp=2…
+    mm = re.search(rf"\?f={fmt}&meta=(\d+)&cp=", html)
+    if mm:
+        for cp in range(2, PAGES + 1):
+            try:
+                html += get(f"format?f={fmt}&meta={mm.group(1)}&cp={cp}")
+            except Exception:  # noqa: BLE001
+                break
     seen, events = set(), []
     for m in EVENT_RE.finditer(html):
         eid = int(m.group(1))
@@ -98,10 +110,13 @@ def scrape(fmt="PAU", code="PAU"):
         if int(eid) not in seen and is_featured(name, place, fmt):
             seen.add(int(eid))
             events.append((int(eid), name.strip(), place.strip(), None))
-    new = 0
+    new = lists_left = 0
+    lists_left = LIST_BUDGET
     for eid, name, place, day in events[:recent] + [e for e in events[recent:] if is_featured(e[1], e[2], fmt)]:
         featured = is_featured(name, place, fmt)
         if not conn.execute("SELECT 1 FROM tournaments WHERE id = ?", (eid,)).fetchone():
+            if new >= NEW_PER_RUN and not featured:
+                continue  # en la próxima vuelta
             page = get(f"event?e={eid}&f={fmt}")
             rows = [(r.group(1).strip(), int(r.group(3)), r.group(4).strip(), r.group(5).strip())
                     for r in ROW_RE.finditer(page) if int(r.group(2)) == eid]
@@ -122,8 +137,13 @@ def scrape(fmt="PAU", code="PAU"):
         day = day or conn.execute("SELECT date FROM tournaments WHERE id = ?", (eid,)).fetchone()[0]
         rows = conn.execute("SELECT rank, deck_id, archetype, player FROM tournament_decks WHERE event_id = ? ORDER BY rowid",
                             (eid,)).fetchall()
-        for rank, deck_id, arch, player in rows[:FEATURED_TOP if featured else 1]:
+        for rank, deck_id, arch, player in rows[:FEATURED_TOP if featured else TOP_LISTS]:
+            if conn.execute("SELECT 1 FROM deck_cards WHERE deck_id = ? LIMIT 1", (deck_id,)).fetchone():
+                continue
+            if lists_left <= 0 and not (featured or rank == "1"):
+                continue
             save_list(conn, deck_id, arch, player, f"{name} @ {place}", rank, day)
+            lists_left -= 1
     print(f"Torneos {fmt}: {new} nuevos ({len(events)} en la lista de MTGTop8).")
 
 

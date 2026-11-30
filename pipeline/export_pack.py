@@ -225,7 +225,7 @@ def main(out=None):
         keep = []
         for row in conn.execute("SELECT * FROM tournaments ORDER BY date DESC, id DESC"):  # los 12 últimos de cada formato y los destacados
             per_fmt[row[1]] = per_fmt.get(row[1], 0) + 1
-            if row[5] or per_fmt[row[1]] <= 12:
+            if row[5] or per_fmt[row[1]] <= 40:
                 keep.append(row)
         for eid, fmt, name, place, tday, featured, players in keep:
             top = []
