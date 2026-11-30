@@ -151,7 +151,7 @@ def main(out=None):
             # (céntimos que se multiplican por 10 de golpe suelen ser un error del precio medio de Cardmarket: no se avisa)
             if a and b and a >= 10 and not (b > a * 10 and a < 100) and abs(b - a) >= 50 and abs(b - a) / a >= 0.10:
                 changes[p[0] + suffix] = [a, b]
-    if days[1] < price_since(conn) <= day:
+    if days[1] and days[1] < price_since(conn) <= day:
         changes = {}  # cambio de fuente de precios: no son movimientos de verdad
     dump(out / "changes.json", {"day": day, "base": days[1], "c": changes})
 
