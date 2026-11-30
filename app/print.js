@@ -292,7 +292,7 @@ const Print = (() => {
     }
     g.drawImage(im, B, B, W, H);
     const blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.92));
-    const out = { w: c.width, h: c.height, bytes: new Uint8Array(await blob.arrayBuffer()), url: URL.createObjectURL(blob) };
+    const out = { w: c.width, h: c.height, bytes: new Uint8Array(await blob.arrayBuffer()), url: URL.createObjectURL(blob), edge: [R, G, Bl] };
     jpegCache.set(k, out);
     return out;
   }
@@ -326,6 +326,10 @@ const Print = (() => {
       if (back) imgs.set("back", await cardJpeg(back, opt.bleed));
     } catch (e) { $("#pv-msg", body).textContent = e.message; return; }
     const mirror = (cells) => cells.map(([x, y, w, h]) => [L.PW - x - w, y, w, h]);  // doble cara (borde largo): las columnas se invierten
+    // Detrás: un fondo del color del marco del dorso, 3 mm más grande que las cartas por cada lado. Si la impresora mueve
+    // un poco la cara de atrás, al cortar se ve marco y no papel blanco.
+    const PAD = 3;
+    const backBoxes = (cells) => mirror(cells).map(([x, y, w, h]) => [x - PAD, y - PAD, w + 2 * PAD, h + 2 * PAD]);
     const L = layout(srcs.length), S = 3, lw = WEIGHTS[opt.weight][0];  // vista previa: 3 px por mm
     const pageImgs = [];
     for (const pg of L.pages) {
@@ -339,6 +343,8 @@ const Print = (() => {
       if (back) {
         g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
         const bim = await loadImg(imgs.get("back").url);
+        g.fillStyle = `rgb(${imgs.get("back").edge.join(",")})`;
+        for (const [bx, by, bw, bh] of backBoxes(pg.cells)) g.fillRect(bx * S, by * S, bw * S, bh * S);
         for (const [x, y, w, h] of mirror(pg.cells)) g.drawImage(bim, x * S, y * S, w * S, h * S);
         pageImgs.push([c.toDataURL("image/jpeg", 0.8), `${pageImgs[pageImgs.length - 1][1]} (detrás)`, true]);
       }
@@ -358,7 +364,8 @@ const Print = (() => {
         const front = { content: s, used: [...new Set(pg.cells.map((_, k) => uniq.indexOf(srcs[pg.from + k])))] };
         if (!back) return [front];
         const bi = uniq.length;
-        return [front, { content: mirror(pg.cells).map(([x, y, w, h]) => `q ${f(w)} 0 0 ${f(h)} ${f(x)} ${f(L.PH - y - h)} cm /Im${bi} Do Q\n`).join(""), used: [bi] }];
+        const ec = imgs.get("back").edge.map((v) => (v / 255).toFixed(3)).join(" ");
+        return [front, { content: `${ec} rg\n` + backBoxes(pg.cells).map(([bx, by, bw, bh]) => `${f(bx)} ${f(L.PH - by - bh)} ${f(bw)} ${f(bh)} re f\n`).join("") + mirror(pg.cells).map(([x, y, w, h]) => `q ${f(w)} 0 0 ${f(h)} ${f(x)} ${f(L.PH - y - h)} cm /Im${bi} Do Q\n`).join(""), used: [bi] }];
       }).flat();
       const title = String(opt.title || "").replace(/[^\p{L}\p{N} _-]+/gu, "").trim(), name = title ? `${title} - proxies.pdf` : "proxies.pdf";
       const where = await savePdf(name, buildPdf(L.PW * PT, L.PH * PT, images, pages));
