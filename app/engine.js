@@ -3126,7 +3126,9 @@ const Engine = (() => {
     const F = FORMAT_DEFS[format] || FORMAT_DEFS.casual, key = F.peasant ? "vintage" : F.key || format;
     const ok = (x) => !x.is_land && !(!F.cmd && x.cmdr_only) && (!FORMAT_DEFS[format] || format === "casual" || [1, 3].includes(x.legal[key])
       || (F.cmd && (x.can_command || (F.cmd === "pw" && /planeswalker/i.test(x.type_line || "")))));
-    const allowed = [...pool.values()].filter((oi) => ok(ALL[oi])).map((oi) => front(O[oi][0]));
+    // Como carta base valen también las tierras no básicas (Urza's Power Plant, duales…), si son legales en el formato
+    const okSeed = (x) => (x.is_land ? !/basic/i.test(x.type_line || "") && ok({ ...x, is_land: false }) : ok(x));
+    const allowed = [...pool.values()].filter((oi) => okSeed(ALL[oi])).map((oi) => front(O[oi][0]));
     const base = seeds.split("|").map((n) => oByNorm.get(norm(n))).filter((oi) => oi != null).map((oi) => ALL[oi]);
     if (!base.length) return { allowed, suggest: [] };
     const plan = makePlan(base);
