@@ -2675,6 +2675,15 @@ const Engine = (() => {
     // 3) Tierras: especiales de la carpeta (duales de los colores, o que encajan con el plan) + básicas.
     const lands = [];
     let room = Math.floor(landsWanted / 2);
+    // Tierras elegidas como carta base (Urza's Power Plant, Cloudpost, una dual…): entran siempre, antes que las demás
+    for (const x of base) {
+      if (!x.is_land || x === commander || !(legal(x) || x.legalSpoiler) || !subset(x.colors, deckColors) || /basic/i.test(x.type_line || "")) continue;
+      const n = Math.min(x.owned ? Math.min(x.owned, capOf(x)) : capOf(x), landsWanted - lands.reduce((s, e) => s + e[1], 0));
+      if (n <= 0) continue;
+      if (!x.owned) x.buy = true;
+      lands.push([x, n, [x.owned ? "carta base del mazo" : "carta base del mazo (no la tienes)"]]);
+      pool.delete(norm(x.name));
+    }
     for (const [x, q] of templateLands) {  // primero las tierras especiales de la lista ganadora
       const n = Math.min(q, power === 6 || withBuy ? q : x.owned || 0, landsWanted - lands.reduce((s, e) => s + e[1], 0));
       if (n <= 0) continue;

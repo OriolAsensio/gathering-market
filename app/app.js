@@ -616,7 +616,7 @@ function cardSheet(c) {
     </div>
     <div id="price-chart"></div>
     ${c.decks.length ? `<h2>La juegan en Pauper</h2><div class="item-meta">${c.decks.map((d) => `<span class="chip gold">${esc(d)}</span>`).join("")}</div>` : ""}
-    ${/land/i.test(c.type || "") ? "" : `<button class="btn block" id="build-from" style="margin-top:12px">${ico("plus")}Crear un mazo con esta carta${/legendary.*creature/i.test(c.type || "") ? " (o de Commander)" : ""}</button>`}
+    ${/basic land/i.test(c.type || "") ? "" : `<button class="btn block" id="build-from" style="margin-top:12px">${ico("plus")}Crear un mazo con esta carta${/legendary.*creature/i.test(c.type || "") ? " (o de Commander)" : ""}</button>`}
     <button class="btn block" id="open-set" style="margin-top:8px">${ico("scroll")}Ver la colección ${esc(c.set_name)}</button>
     <div class="row-btns follow-row"><button class="btn" id="follow">${ico("follow")}Seguir precio</button><a class="btn" style="text-decoration:none" target="_blank" rel="noopener"
        href="${cardmarketUrl(c.name)}">${ico("cart")}Ver en Cardmarket</a></div>
@@ -1829,7 +1829,7 @@ async function pickSeed(already = [], keepFormat = null) {
   $("#seed-combos", body).onclick = () => combosSheet(format);
   const items = await api("/api/collection");
   const seen = new Set();
-  const cards = items.filter((c) => !/land/i.test(c.type || "") && !seen.has(c.name) && seen.add(c.name));
+  const cards = items.filter((c) => !/basic land/i.test(c.type || "") && !seen.has(c.name) && seen.add(c.name));  // las tierras también pueden ser carta base (no las básicas)
   if (!cards.length) {
     $("#seed-list", body).innerHTML = `<div class="empty"><strong>No hay cartas en esta carpeta</strong>Importa un CSV o escanea cartas primero.</div>`;
     return;
