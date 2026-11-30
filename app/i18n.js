@@ -15,6 +15,7 @@ const LANG = (() => {
 
 const EXACT = [
   // Añadidos 2026-11-25: orden de cartas y textos que faltaban
+  ["Todos los idiomas", "All languages", "Tots els idiomes"],
   ["Buscar", "Search", "Cercar"],
   ["Carta, mazo, colección o torneo…", "Card, deck, set or tournament…", "Carta, baralla, col·lecció o torneig…"],
   ["Escribe al menos 2 letras. Las cartas, también por su nombre en otros idiomas.", "Type at least 2 letters. Cards also by their name in other languages.", "Escriu almenys 2 lletres. Les cartes, també pel nom en altres idiomes."],

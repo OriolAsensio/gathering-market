@@ -198,7 +198,7 @@ const Print = (() => {
   // ---- Elegir el arte: ediciones de Scryfall filtradas por tipo de arte e idioma, o una imagen tuya
   const KINDS = [["", "Todas"], ["-is:borderless -is:full -is:showcase -is:extendedart", "Normales"], ["is:borderless", "Sin borde"], ["is:full", "Arte completo"],
     ["is:showcase", "Showcase"], ["is:extendedart", "Arte extendido"], ["(frame:1993 or frame:1997)", "Marco antiguo"]];
-  const LANGS = [["en", "Inglés"], ["es", "Español"], ["fr", "Francés"], ["de", "Alemán"], ["it", "Italiano"], ["pt", "Portugués"], ["ja", "Japonés"], ["ko", "Coreano"], ["ru", "Ruso"], ["zhs", "Chino simpl."], ["zht", "Chino trad."]];
+  const LANGS = [["any", "Todos los idiomas"], ["en", "Inglés"], ["es", "Español"], ["fr", "Francés"], ["de", "Alemán"], ["it", "Italiano"], ["pt", "Portugués"], ["ja", "Japonés"], ["ko", "Coreano"], ["ru", "Ruso"], ["zhs", "Chino simpl."], ["zht", "Chino trad."]];
   const artPick = { kind: "", lang: load("printLang", "en") };
   // Artes propios de Gather in One (solo en inglés): salen los primeros
   const WEB_ARTS = { "Sneaky Snacker": [{ id: "", img: "print-assets/sneaky-snacker-gio.jpg", label: "Arte de Gather in One" }] };
@@ -241,8 +241,17 @@ const Print = (() => {
       let cards = [];
       try {
         const q = `!"${x.name}" ${x.token ? "t:token" : ""} ${artPick.kind} lang:${artPick.lang}`.trim();
-        const r = await fetch(`https://api.scryfall.com/cards/search?unique=prints&order=released&q=${encodeURIComponent(q)}`);
-        cards = r.ok ? (await r.json()).data.filter((c) => imgOf(c) && c.name.split(" // ")[0] === x.name.split(" // ")[0]).map((c) => ({ id: c.id, img: imgOf(c), label: `${c.set.toUpperCase()} #${c.collector_number}` })) : [];
+        // Todas las ediciones: también promos, variantes y extras, y todas las páginas (las tierras básicas tienen cientos)
+        let url = `https://api.scryfall.com/cards/search?unique=prints&order=released&include_extras=true&include_variations=true&q=${encodeURIComponent(q)}`;
+        for (let n = 0; url && n < 20; n++) {
+          const r = await fetch(url);
+          if (!r.ok) break;
+          const j = await r.json();
+          cards.push(...j.data.filter((c) => imgOf(c) && c.layout !== "art_series" && c.name.split(" // ")[0] === x.name.split(" // ")[0])
+            .map((c) => ({ id: c.id, img: imgOf(c), label: `${c.set.toUpperCase()} #${c.collector_number}${artPick.lang === "any" ? ` · ${c.lang.toUpperCase()}` : ""}` })));
+          url = j.has_more && j.next_page;
+          if (url) await new Promise((ok) => setTimeout(ok, 100));  // Scryfall pide ~10 peticiones por segundo como mucho
+        }
       } catch {  // sin internet: las ediciones que conoce la app (en inglés)
         if (!artPick.kind && artPick.lang === "en") cards = (await api(`/api/printings?name=${encodeURIComponent(x.name)}`)).filter((p) => p.image).map((p) => ({ id: p.id, img: p.image, label: `${p.set.toUpperCase()} #${p.number}` }));
       }
