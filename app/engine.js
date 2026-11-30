@@ -101,10 +101,13 @@ const Engine = (() => {
   }
 
   /** Carga los datos: usa la copia guardada y descarga solo lo que haya cambiado. */
-  async function load(onProgress = () => {}) {
+  async function load(onProgress = () => {}, { quick = false } = {}) {
     let version = null;
     const saved = (await kvGet("version")) || {};
-    for (const src of SOURCES) {
+    // quick: abrir ya con lo guardado (sin esperar a internet); la app mira después si hay datos nuevos (needsUpdate)
+    const useSaved = quick && saved.day && (await kvGet("cards"));
+    if (useSaved) PACK = SOURCES[0];
+    for (const src of useSaved ? [] : SOURCES) {
       PACK = src;
       try { version = JSON.parse(await fetchText("version.json")); } catch { continue; }
       // La copia del APK solo sirve si no tenemos nada guardado o es más nueva que lo guardado.
@@ -168,7 +171,7 @@ const Engine = (() => {
     ensureSpecial();
     loaded = true;
     const alerts = checkLocalAlerts();
-    return { day: PR.day, alerts, offline: !version };
+    return { day: PR.day, alerts, offline: !version && !useSaved };
   }
 
   // Precio más barato (no foil) de cada carta para una columna de precios (eur, d1, d7, d30).
@@ -1919,6 +1922,23 @@ const Engine = (() => {
   // Mismo orden que LEGAL_FMTS en pipeline/ingest_prices.py.
   const LEGAL_FMTS = ["pioneer", "modern", "legacy", "vintage", "premodern", "oldschool", "penny", "duel", "paupercommander",
     "predh", "oathbreaker", "brawl", "standardbrawl", "gladiator", "timeless", "historic"];
+  /** De una carta: en qué mazos del meta se juega (por formato: mazos, copias de media, cuota sumada) y su legalidad. */
+  function cardMeta({ name }) {
+    const k = norm(name || ""), oi = oByNorm.get(k);
+    if (oi == null) return null;
+    const by = {};
+    for (const d of META) {
+      if (d.category === "Rogue" || d.example) continue;
+      const q = d.cards.filter(([n, , side]) => !side && norm(n) === k).reduce((s, [, x]) => s + x, 0);
+      if (!q) continue;
+      const f = (by[d.format] ||= { decks: 0, copies: 0, share: 0, names: [] });
+      f.decks++; f.copies += q; f.share += d.share || 0;
+      if (f.names.length < 4) f.names.push(d.archetype);
+    }
+    const meta = Object.entries(by).map(([format, v]) => ({ format, decks: v.decks, avg: Math.round((v.copies / v.decks) * 10) / 10, share: Math.round(v.share * 10) / 10, names: v.names }))
+      .sort((a, b) => b.share - a.share);
+    return { meta, legal: legalOf(O[oi]) };
+  }
   function legalOf(o) {
     const l = { pauper: o[6], commander: o[9], standard: o[10] }, str = o[12] || "";
     LEGAL_FMTS.forEach((f, i) => { l[f] = +(str[i] || 0); });
@@ -3148,7 +3168,7 @@ const Engine = (() => {
     "/api/decks": decks, "/api/deck": deck, "/api/movers": movers, "/api/hot": hotCards, "/api/history": history, "/api/sbplan": sbPlan, "/api/combos": combosFor, "/api/tournaments": tournaments, "/api/watchids": watchIds, "/api/alertprefs": alertPrefs, "/api/events": events, "/api/collections": collectionsList,
     "/api/build": build, "/api/sets": sets, "/api/set": set, "/api/sets/search": setsSearch, "/api/precons": precons,
     "/api/mydecks": myDecks, "/api/predictions": predictions, "/api/newsets": newSets, "/api/setsynergy": setSynergy,
-    "/api/cardsynergy": cardSynergy, "/api/seedhelp": seedHelp,"/api/profile": profile, "/api/medals": medals, "/api/exportcsv": exportCsv, "/api/alterestimate": alterEstimateRoute, "/api/watch": watchList, "/api/staples": staples };
+    "/api/cardsynergy": cardSynergy, "/api/cardmeta": cardMeta, "/api/seedhelp": seedHelp,"/api/profile": profile, "/api/medals": medals, "/api/exportcsv": exportCsv, "/api/alterestimate": alterEstimateRoute, "/api/watch": watchList, "/api/staples": staples };
   const POST = { "/api/match": match, "/api/collection": collectionAdd, "/api/import": importCards,
     "/api/collections": collectionsPost, "/api/sets": setsPin, "/api/mydecks": myDecksPost, "/api/owncards": ownCards, "/api/proxy": proxyPost, "/api/profile": profilePost, "/api/alter": alterPost, "/api/preconown": preconOwn, "/api/lang": langPost, "/api/watch": watchPost, "/api/alertprefs": alertPrefsPost, "/api/reserve": reservePost, "/api/parselist": ({ text }) => parseDeck(text || ""), "/api/move": moveCards };
 

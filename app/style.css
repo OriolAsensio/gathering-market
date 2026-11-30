@@ -35,7 +35,16 @@
     --shadow: 0 2px 8px rgba(80, 50, 10, .14);
     color-scheme: light;
   }
-}
+}:root[data-theme="light"] {
+    --bg: #ecdfc0; --bg-2: #e4d4ae; --surface: #f7eed6; --surface-2: #eadcb7; --line: #c3a674; --line-soft: #d8c296;
+    --text: #2a1b0c; --muted: #6c5434; --gold: #94641a; --gold-2: #c48d2c; --gold-ink: #fff7e2;
+    --up: #2e7a39; --down: #b03a2a; --blue: #2d5c86; --crest-fill: #f4e6c1;
+    --icon-filter: sepia(1) saturate(1.4) brightness(.38);
+    --shadow: 0 2px 8px rgba(80, 50, 10, .14);
+    color-scheme: light;
+  }
+:root[data-theme="light"] .sheet h3 { color: var(--gold); }
+
 :root[data-theme="dark"] { color-scheme: dark; }
 
 * { box-sizing: border-box; }
@@ -263,6 +272,22 @@ html.lock, html.lock body { overflow: hidden; overscroll-behavior: none; }
 .pc-set img { width: 34px; height: 34px; object-fit: contain; filter: var(--icon-filter); }
 .pc-set .pc-code { font: 700 14px var(--display); color: var(--gold); }
 .pc-set .sub { font-size: 11px; }
+.check-row { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 15px; }
+.check-row input { width: 20px; height: 20px; accent-color: var(--gold); }
+.today { margin: 4px 0 10px; padding: 10px 12px; border-radius: 14px; background: rgba(214,168,78,.07); box-shadow: inset 0 0 0 1px rgba(214,168,78,.25); }
+.today summary { font: 700 15px var(--display); letter-spacing: .04em; color: var(--gold); cursor: pointer; display: flex; align-items: center; gap: 6px; }
+.today-sec { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.today-row { font-size: 14px; line-height: 1.35; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.today-row svg.ico { flex: none; }
+.link-row { background: none; border: 0; color: var(--text); padding: 2px 0; text-align: left; cursor: pointer; font: inherit; }
+.today-row b.up { color: #7fdc8a; } .today-row b.down { color: #ff8f8f; }
+.cmp-d { flex: none; min-width: 38px; text-align: center; font: 700 15px var(--display); border-radius: 8px; padding: 4px 6px; }
+.cmp-d.up { color: #7fdc8a; background: rgba(127,220,138,.12); } .cmp-d.down { color: #ff8f8f; background: rgba(255,143,143,.12); }
+.legal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+.legal { display: flex; flex-direction: column; padding: 6px 8px; border-radius: 8px; font-size: 11px; color: var(--muted); background: var(--surface-2); }
+.legal b { font-size: 13px; color: var(--text); }
+.legal.ok { box-shadow: inset 3px 0 0 #5fbf6f; } .legal.no { box-shadow: inset 3px 0 0 #e05a4f; } .legal.re { box-shadow: inset 3px 0 0 var(--gold); } .legal.off { opacity: .6; }
+.rulings { margin: 8px 0 0; padding-left: 18px; line-height: 1.45; font-size: 14px; } .rulings li { margin-bottom: 6px; }
 .sheet-back { position: absolute; left: 12px; top: 10px; display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 12px 0 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); border-radius: 999px; font: 600 14px var(--body); cursor: pointer; z-index: 2; }
 .sheet-back svg.ico { margin: 0; }
 .sheet-back[hidden] { display: none; }
@@ -756,3 +781,21 @@ svg.ico.svg { background: none !important; -webkit-mask: none !important; mask: 
 .version-actions { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .version-actions .btn { flex: 1 1 auto; padding: 9px 12px; font-size: 14px; margin: 0; }
 .version-actions .alter-box { flex-basis: 100%; }
+
+/* Cabecera: los botones juntos a la derecha y que quepan en móviles estrechos (320 px) */
+.brand .lang-btn + .lang-btn { margin-left: 0; }
+.brand .lang-btn { flex: none; }
+.brand span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 400px) {
+  .brand { gap: 6px; }
+  .brand span { font-size: 15px; }
+  .crest { width: 30px; height: 30px; }
+  .brand .icon-btn { padding: 5px 7px; }
+  .brand .lang-btn { padding: 4px 8px; }
+}
+@media (max-width: 340px) { .brand span { display: none; } }
+.brand .icon-btn svg.ico { width: 20px; height: 20px; margin: 0; }
+/* Resumen «Hoy»: el icono en la misma línea que el texto */
+.today-row { display: block; }
+.today-row svg.ico { display: inline-block; vertical-align: -3px; margin: 0 6px 0 0; width: 16px; height: 16px; }
+.today-row.link-row { width: 100%; font-size: 14px; }

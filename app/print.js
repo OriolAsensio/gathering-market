@@ -326,15 +326,15 @@ const Print = (() => {
       if (back) imgs.set("back", await cardJpeg(back, opt.bleed));
     } catch (e) { $("#pv-msg", body).textContent = e.message; return; }
     const mirror = (cells) => cells.map(([x, y, w, h]) => [L.PW - x - w, y, w, h]);  // doble cara (borde largo): las columnas se invierten
-    // Detrás: cada dorso se dibuja ampliado 3 mm por cada lado (la imagen, no un color), recortado a su sitio: hacia fuera
-    // sobresale 3 mm y entre dos cartas se queda en su mitad. Si la impresora mueve un poco la cara de atrás, se ve dorso y no blanco.
+    // Detrás: cada dorso a tamaño exacto de carta (el dibujo grande dentro de su borde negro, como una carta de Magic) y,
+    // hacia fuera, 3 mm más del color de ese borde: si la impresora mueve un poco la cara de atrás, se ve borde y no blanco.
     const PAD = 3;
     const backDraws = (cells) => {
       const m = mirror(cells), near = (a, b) => Math.abs(a - b) < 0.05;
       return m.map(([x, y, w, h]) => {
         const has = (dx, dy) => m.some(([x2, y2]) => near(x2, x + dx * w) && near(y2, y + dy * h));
         const l = has(-1, 0) ? 0 : PAD, r = has(1, 0) ? 0 : PAD, t = has(0, -1) ? 0 : PAD, b = has(0, 1) ? 0 : PAD;
-        return { img: [x - PAD, y - PAD, w + 2 * PAD, h + 2 * PAD], clip: [x - l, y - t, w + l + r, h + t + b] };
+        return { img: [x, y, w, h], clip: [x - l, y - t, w + l + r, h + t + b] };
       });
     };
     const L = layout(srcs.length), S = 3, lw = WEIGHTS[opt.weight][0];  // vista previa: 3 px por mm
@@ -350,9 +350,10 @@ const Print = (() => {
       if (back) {
         g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
         const bim = await loadImg(imgs.get("back").url);
+        g.fillStyle = `rgb(${imgs.get("back").edge.join(",")})`;
         for (const { img: [x, y, w, h], clip: [cx, cy, cw, ch] } of backDraws(pg.cells)) {
-          g.save(); g.beginPath(); g.rect(cx * S, cy * S, cw * S, ch * S); g.clip();
-          g.drawImage(bim, x * S, y * S, w * S, h * S); g.restore();
+          g.fillRect(cx * S, cy * S, cw * S, ch * S);
+          g.drawImage(bim, x * S, y * S, w * S, h * S);
         }
         pageImgs.push([c.toDataURL("image/jpeg", 0.8), `${pageImgs[pageImgs.length - 1][1]} (detrás)`, true]);
       }
@@ -372,8 +373,9 @@ const Print = (() => {
         const front = { content: s, used: [...new Set(pg.cells.map((_, k) => uniq.indexOf(srcs[pg.from + k])))] };
         if (!back) return [front];
         const bi = uniq.length;
+        const ec = imgs.get("back").edge.map((v) => (v / 255).toFixed(3)).join(" ");
         return [front, { content: backDraws(pg.cells).map(({ img: [x, y, w, h], clip: [cx, cy, cw, ch] }) =>
-          `q ${f(cx)} ${f(L.PH - cy - ch)} ${f(cw)} ${f(ch)} re W n ${f(w)} 0 0 ${f(h)} ${f(x)} ${f(L.PH - y - h)} cm /Im${bi} Do Q\n`).join(""), used: [bi] }];
+          `${ec} rg ${f(cx)} ${f(L.PH - cy - ch)} ${f(cw)} ${f(ch)} re f q ${f(w)} 0 0 ${f(h)} ${f(x)} ${f(L.PH - y - h)} cm /Im${bi} Do Q\n`).join(""), used: [bi] }];
       }).flat();
       const title = String(opt.title || "").replace(/[^\p{L}\p{N} _-]+/gu, "").trim(), name = title ? `${title} - proxies.pdf` : "proxies.pdf";
       const where = await savePdf(name, buildPdf(L.PW * PT, L.PH * PT, images, pages));

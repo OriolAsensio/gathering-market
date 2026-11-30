@@ -170,6 +170,48 @@ function helpSheet() {
     ${HELP.map(([icon, title, text], i) => `<details class="guide help-item" ${i === 0 ? "open" : ""}><summary>${ico(icon)}${esc(title)}</summary><p>${esc(text)}</p></details>`).join("")}`);
 }
 $("#help-btn").onclick = helpSheet;
+
+// ---------- Buscador único (lupa de arriba): cartas, mazos, colecciones y torneos a la vez ----------
+$("#search-btn").innerHTML = ico("search");
+$("#search-btn").onclick = globalSearch;
+function globalSearch() {
+  const body = openSheet(`<h3>Buscar</h3><input class="search" id="gs-q" placeholder="Carta, mazo, colección o torneo…" autocomplete="off"><div id="gs-res"><div class="hint">Escribe al menos 2 letras. Las cartas, también por su nombre en otros idiomas.</div></div>`);
+  const q = $("#gs-q", body);
+  setTimeout(() => q.focus(), 50);
+  let tq, all = null;
+  q.oninput = () => {
+    clearTimeout(tq);
+    tq = setTimeout(async () => {
+      const text = q.value.trim(), low = text.toLowerCase(), box = $("#gs-res", body);
+      if (text.length < 2) { box.innerHTML = `<div class="hint">Escribe al menos 2 letras.</div>`; return; }
+      all ||= await Promise.all([api("/api/decks"), api("/api/mydecks"), api("/api/tournaments")]);
+      const [meta, mine, tours] = all;
+      const [cards, sets] = await Promise.all([api(`/api/search?q=${encodeURIComponent(text)}`), api(`/api/sets/search?q=${encodeURIComponent(text)}`).catch(() => [])]);
+      const decks = [...mine, ...meta].filter((d) => d.archetype.toLowerCase().includes(low)).slice(0, 8);
+      const tr = tours.filter((t) => `${t.name} ${t.place}`.toLowerCase().includes(low)).slice(0, 6);
+      if (q.value.trim() !== text) return;  // ya se ha escrito otra cosa
+      const sec = (title, html) => (html ? `<h2>${title}</h2><div class="list">${html}</div>` : "");
+      box.innerHTML = sec("Cartas", cards.slice(0, 8).map((c) => `<button class="item" data-gcard="${esc(c.name)}"><img class="thumb" loading="lazy" src="${esc(c.image || "")}" alt=""><div class="item-main"><div class="item-title">${esc(c.name)}</div>${c.alias ? `<div class="item-meta">${esc(c.alias)}</div>` : ""}</div><div class="item-side"><div class="price">${euro(c.eur)}</div></div></button>`).join(""))
+        + sec("Mazos", decks.map((d) => `<button class="item" data-gdeck="${esc(d.id)}"><div class="item-main"><div class="item-title">${esc(d.archetype)}</div><div class="item-meta">${d.mine ? "Mis mazos" : esc(META_FORMATS[d.format] || d.format || "")}${d.tier ? ` · Tier ${d.tier}` : ""}</div></div><div class="item-side"><div class="price">${euro(d.price)}</div></div></button>`).join(""))
+        + sec("Colecciones", sets.slice(0, 6).map((s) => setRow(s, false)).join(""))
+        + sec("Torneos", tr.map((t) => `<button class="item" data-gtour="${t.id}"><div class="item-main"><div class="item-title">${esc(t.name)}</div><div class="item-meta">${esc(META_FORMATS[t.format] || t.format || "")} · ${esc(t.place || "")} · ${esc(t.date || "")}</div></div></button>`).join(""))
+        || `<div class="hint">No encuentro nada con «${esc(text)}».</div>`;
+      box.querySelectorAll("[data-gcard]").forEach((b) => (b.onclick = () => synergySheet(b.dataset.gcard)));
+      box.querySelectorAll("[data-gdeck]").forEach((b) => (b.onclick = () => deckSheet(b.dataset.gdeck)));
+      box.querySelectorAll("[data-code]").forEach((b) => (b.onclick = () => setSheet(b.dataset.code)));
+      box.querySelectorAll("[data-gtour]").forEach((b) => (b.onclick = () => tourSheet(tours.find((t) => t.id === +b.dataset.gtour))));
+    }, 250);
+  };
+}
+// Un torneo: su top con jugador y arquetipo; las listas que hay se abren (y se comparan con la lista base del meta)
+function tourSheet(t) {
+  const fdate = (d) => (d ? new Date(d).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" }) : "");
+  const body = openSheet(`<h3>${esc(t.name)}</h3><div class="sub">${esc(META_FORMATS[t.format] || t.format || "")} · ${esc(t.place || "")} · ${fdate(t.date)}${t.players ? ` · ${t.players} jugadores` : ""}</div>
+    <div class="hint">Toca un mazo con lista para verla (y compararla con la lista base del meta).</div>
+    <div class="list">${t.top.map((d) => `<button class="item tour-row" ${d.has_list ? `data-id="${esc(d.id)}"` : "disabled"}><span class="tour-rank ${d.rank === "1" ? "win" : ""}">${d.rank === "1" ? `${ico("trophy")}1º` : `${esc(d.rank)}º`}</span>
+      <div class="item-main"><div class="item-title">${esc(d.archetype)}</div><div class="item-meta">${esc(d.player)}${d.has_list ? ` · Tienes el ${d.owned_pct}%` : " · sin lista"}</div></div>${d.has_list ? `<div class="item-side"><div class="price">${euro(d.price)}</div></div>` : ""}</button>`).join("")}</div>`);
+  body.querySelectorAll("[data-id]").forEach((x) => (x.onclick = () => deckSheet(x.dataset.id)));
+}
 if (window.Capacitor?.isNativePlatform?.()) $("#share-btn").hidden = true;
 else {
   $("#share-btn").innerHTML = ico("share");
@@ -184,7 +226,16 @@ $("#lang-btn").onclick = () => {
   const body = openSheet(`<h3>Idioma · Language · Idioma</h3><div class="list">${Object.entries(LANGS).map(([k, n]) => `
     <button class="item ${k === LANG ? "on" : ""}" data-lang="${k}"><div class="item-main"><div class="item-title">${k === LANG ? ico("check") : ""}${n}</div></div></button>`).join("")}</div>`);
   body.querySelectorAll("[data-lang]").forEach((b) => (b.onclick = () => { store("lang", b.dataset.lang); location.reload(); }));
+  // Tema: el del móvil (automático), oscuro o claro
+  const th = store("theme") || "auto";
+  body.insertAdjacentHTML("beforeend", `<h2>Tema</h2><div class="seg" id="theme-seg">${[["auto", "Automático"], ["dark", "Oscuro"], ["light", "Claro"]].map(([k, n]) => `<button data-th="${k}" class="${k === th ? "on" : ""}">${n}</button>`).join("")}</div>`);
+  body.querySelectorAll("[data-th]").forEach((b) => (b.onclick = () => {
+    store("theme", b.dataset.th); applyTheme();
+    body.querySelectorAll("[data-th]").forEach((x) => x.classList.toggle("on", x === b));
+  }));
 };
+function applyTheme() { const th = store("theme"); if (th === "dark" || th === "light") document.documentElement.dataset.theme = th; else delete document.documentElement.dataset.theme; }
+applyTheme();
 
 // ---------- importar (ManaBox, Moxfield, Deckbox, lista de texto) ----------
 function importSheet() {
@@ -470,12 +521,33 @@ document.addEventListener("keydown", (e) => e.key === "Escape" && (closeScanner(
 const skeleton = (n = 4) => `<div class="list">${'<div class="skeleton"></div>'.repeat(n)}</div>`;
 
 // Cartas: rejilla con imágenes (o lista) y selección para crear un mazo con varias.
+// Resumen de hoy (arriba de Cartas): baneos y avisos de los últimos días, tus cartas que más se mueven y el último torneo destacado
+async function todayCard(box) {
+  try {
+    const [events, mov, tours] = await Promise.all([api("/api/events"), api("/api/movers?scope=collection&days=1&min=0").catch(() => null), api("/api/tournaments").catch(() => [])]);
+    const since = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+    const ev = events.filter((e) => e.kind !== "price" && e.kind !== "wish" && (e.day || "") >= since).slice(0, 4);
+    const moves = mov ? [...(mov.up || []).slice(0, 2), ...(mov.down || []).slice(0, 2)] : [];
+    const feat = tours.filter((t) => t.featured && t.top?.[0]).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")))[0];
+    if (!ev.length && !moves.length && !feat) return;
+    const open = store("todayOpen") !== "0";
+    box.innerHTML = `<details class="today" ${open ? "open" : ""}><summary>${ico("calendar")}Hoy</summary>
+      ${ev.length ? `<div class="today-sec">${ev.map((e) => `<div class="today-row">${evTitle(e.title)}</div>`).join("")}</div>` : ""}
+      ${moves.length ? `<div class="today-sec"><div class="sub">Tus cartas desde ayer</div>${moves.map((c) => `<button class="today-row link-row" data-tc="${esc(c.name)}">${esc(c.name)} <b class="${c.pct > 0 ? "up" : "down"}">${c.pct > 0 ? "+" : ""}${Math.round(c.pct)}%</b> <span class="sub">${euro(c.new)}</span></button>`).join("")}</div>` : ""}
+      ${feat ? `<div class="today-sec"><button class="today-row link-row" data-tt="${feat.id}">${ico("trophy")}${esc(feat.name)}: gana ${esc(feat.top[0].archetype)} (${esc(feat.top[0].player)})</button></div>` : ""}
+    </details>`;
+    $("details", box).ontoggle = (e) => store("todayOpen", e.target.open ? "1" : "0");
+    box.querySelectorAll("[data-tc]").forEach((b) => (b.onclick = () => synergySheet(b.dataset.tc)));
+    box.querySelectorAll("[data-tt]").forEach((b) => (b.onclick = () => tourSheet(tours.find((t) => t.id === +b.dataset.tt))));
+  } catch { /* sin resumen */ }
+}
+
 views.collection = async () => {
   const v = $("#view");
   let mode = store("colView") || "grid";
   const binders = await api("/api/collections"), here = binders.find((b) => b.id === cid) || binders[0];
   inSpecial = here.kind === "sale" || here.kind === "sold";
-  v.innerHTML = `<div class="seg" id="col-binder">${binders.filter((b) => b.kind).map((b) => `<button data-b="${b.id}" class="${b.id === cid ? "on" : ""}">${b.kind === "main" ? "Mi colección" : esc(b.name)}${b.kind !== "main" && b.cards ? ` (${b.cards})` : ""}</button>`).join("")}</div>
+  v.innerHTML = `${here.kind === "main" ? `<div id="today"></div>` : ""}<div class="seg" id="col-binder">${binders.filter((b) => b.kind).map((b) => `<button data-b="${b.id}" class="${b.id === cid ? "on" : ""}">${b.kind === "main" ? "Mi colección" : esc(b.name)}${b.kind !== "main" && b.cards ? ` (${b.cards})` : ""}</button>`).join("")}</div>
     ${here.kind === "sale" ? `<div class="hint">Cartas que vas a vender: no cuentan en el valor de tu colección. Abre una y pulsa «La he vendido» al venderla.</div>` : here.kind === "sold" ? `<div class="hint">Cartas que has vendido. El valor es el precio de hoy.</div>` : ""}
     <div class="row-btns" style="margin-top:4px"><button class="btn" id="col-import">${ico("import")}Importar</button><button class="btn" id="col-build">${ico("plus")}Crear mazo</button></div>
     <button class="btn block" id="col-added" style="margin-top:8px">${ico("clock")}Últimas añadidas</button>
@@ -490,6 +562,7 @@ views.collection = async () => {
   document.body.insertAdjacentHTML("beforeend", `<div class="sel-bar floating" id="col-bar" hidden>
     <span class="sub" id="col-count"></span><button class="btn" id="col-cancel">Cancelar</button><button class="btn" id="col-del" aria-label="Quitar las elegidas">${ico("trash")}Quitar</button>${here.kind === "main" || here.kind === "sale" ? `<button class="btn" id="col-sell">${ico("coin")}${here.kind === "main" ? "A la venta" : "Vendidas"}</button>` : ""}<button class="btn primary" id="col-go">${ico("hammer")}Crear mazo</button></div>`);
   v.querySelectorAll("[data-b]").forEach((b) => (b.onclick = () => { cid = +b.dataset.b; store("cid", String(cid)); refresh(); }));
+  if ($("#today", v)) todayCard($("#today", v));
   $("#col-import").onclick = importSheet;
   $("#col-build").onclick = () => builderSheet();
   $("#col-added").onclick = addedSheet;
@@ -615,7 +688,7 @@ function cardSheet(c) {
       <div class="stat"><b>${euro((c.eur || 0) * c.qty)}</b><span>Total</span></div>
     </div>
     <div id="price-chart"></div>
-    ${c.decks.length ? `<h2>La juegan en Pauper</h2><div class="item-meta">${c.decks.map((d) => `<span class="chip gold">${esc(d)}</span>`).join("")}</div>` : ""}
+    <div id="card-extra"></div>
     ${/basic land/i.test(c.type || "") ? "" : `<button class="btn block" id="build-from" style="margin-top:12px">${ico("plus")}Crear un mazo con esta carta${/legendary.*creature/i.test(c.type || "") ? " (o de Commander)" : ""}</button>`}
     <button class="btn block" id="open-set" style="margin-top:8px">${ico("scroll")}Ver la colección ${esc(c.set_name)}</button>
     <div class="row-btns follow-row"><button class="btn" id="follow">${ico("follow")}Seguir precio</button><a class="btn" style="text-decoration:none" target="_blank" rel="noopener"
@@ -942,17 +1015,62 @@ async function winnersView(box, format = "PAU") {
   }));
 }
 
+// Archivos de mazo a lista de texto («4 Nombre», y «Sideboard» antes del banquillo): .txt/.dec (Magic Online, Arena, MTGTop8),
+// .dek (XML de Magic Online) y .csv (Moxfield, Archidekt, ManaBox…: columnas de cantidad, nombre y, si la hay, banquillo).
+function deckFileToText(text, name = "") {
+  if (/\.dek$/i.test(name) || /<Cards\s/i.test(text)) {
+    const main = [], side = [];
+    for (const m of text.matchAll(/<Cards\b[^>]*>/gi)) {
+      const a = (k) => (new RegExp(`${k}="([^"]*)"`, "i").exec(m[0]) || [])[1];
+      (a("Sideboard") === "true" ? side : main).push(`${a("Quantity") || 1} ${a("Name")}`);
+    }
+    return [...main, ...(side.length ? ["", "Sideboard", ...side] : [])].join("\n");
+  }
+  if (/\.csv$/i.test(name) || /^[^\n]*(count|quantity|qty|cantidad)[^\n]*,[^\n]*name/i.test(text)) {
+    const rows = text.split(/\r?\n/).filter(Boolean).map((l) => l.match(/("([^"]|"")*"|[^,]*)(,|$)/g).map((c) => c.replace(/,$/, "").replace(/^"|"$/g, "").replace(/""/g, '"').trim()));
+    const head = rows.shift().map((h) => h.toLowerCase());
+    const qi = head.findIndex((h) => /^(count|quantity|qty|cantidad|amount)$/.test(h)), ni = head.findIndex((h) => /^(name|card name|nombre|card)$/.test(h));
+    const si = head.findIndex((h) => /board|sideboard|section|zona/.test(h));
+    if (ni < 0) return text;
+    const main = [], side = [];
+    for (const r of rows) {
+      if (!r[ni]) continue;
+      const isSide = si >= 0 && /side|banquillo|sb/i.test(r[si] || "");
+      (isSide ? side : main).push(`${+r[qi] || 1} ${r[ni]}`);
+    }
+    return [...main, ...(side.length ? ["", "Sideboard", ...side] : [])].join("\n");
+  }
+  return text;
+}
+
 function importDeckSheet() {
   const body = openSheet(`<h3>Importar una lista</h3>
-    <div class="hint">Pega la lista (de MTGTop8, Moxfield, Arena…): una carta por línea, <code>4 Lightning Bolt</code>. Lo que vaya tras "Sideboard" cuenta como banquillo.</div>
+    <div class="hint">Pega la lista (de MTGTop8, Moxfield, Arena…): una carta por línea, <code>4 Lightning Bolt</code>. Lo que vaya tras "Sideboard" cuenta como banquillo. También puedes elegir un archivo: .txt, .dec o .dek (Magic Online) o .csv.</div>
     <div class="field"><label>Nombre del mazo</label><input class="search" id="dk-name" placeholder="Ej.: Mi Mono White Convoke"></div>
     <div class="field"><label>Lista</label><textarea class="search" id="dk-text" rows="8" placeholder="4 Kor Skyfisher&#10;4 Battle Screech&#10;…&#10;Sideboard&#10;2 Prismatic Strands"></textarea></div>
-    <label class="btn block" for="dk-file" style="margin-top:8px">${ico("file")}O elige un archivo .txt</label><input type="file" id="dk-file" accept=".txt,.dec,.dek,text/plain" hidden>
-    <div class="row-btns"><button class="btn primary" id="dk-ok">Guardar en Mis mazos</button></div><div id="dk-result"></div>`);
-  $("#dk-file", body).onchange = async (e) => { const f = e.target.files[0]; if (f) { $("#dk-text", body).value = await f.text(); $("#dk-name", body).value ||= f.name.replace(/\.\w+$/, ""); } };
+    <label class="btn block" for="dk-file" style="margin-top:8px">${ico("file")}O elige un archivo (.txt, .dec, .dek, .csv)</label><input type="file" id="dk-file" accept=".txt,.dec,.dek,.csv,.mwdeck,text/plain,text/csv" hidden>
+    <label class="check-row"><input type="checkbox" id="dk-own"> Añadir también sus cartas a mi colección</label>
+    <div class="row-btns"><button class="btn" id="dk-print">${ico("print")}Imprimir</button><button class="btn primary" id="dk-ok">Guardar en Mis mazos</button></div><div id="dk-result"></div>`);
+  $("#dk-file", body).onchange = async (e) => { const f = e.target.files[0]; if (f) { $("#dk-text", body).value = deckFileToText(await f.text(), f.name); $("#dk-name", body).value ||= f.name.replace(/\.\w+$/, ""); } };
+  const parsed = async () => api("/api/parselist", { text: $("#dk-text", body).value });
+  const addOwn = async () => {
+    if (!$("#dk-own", body).checked) return;
+    const r = await parsed(), m = new Map();
+    for (const [n, q] of r.cards) if (!/^(Snow-Covered )?(Plains|Island|Swamp|Mountain|Forest|Wastes)$/.test(n)) m.set(n, (m.get(n) || 0) + q);
+    const res = await api("/api/owncards", { op: "add", cards: [...m] });
+    toast(`${plural(res.changed ?? [...m.values()].reduce((a, b) => a + b, 0), "carta añadida", "cartas añadidas")} a tu colección`); loadSummary();
+  };
+  $("#dk-print", body).onclick = async () => {
+    const r = await parsed();
+    if (!r.cards.length) return toast("No he reconocido ninguna carta en la lista");
+    await addOwn();
+    Print.fromDeck({ archetype: $("#dk-name", body).value.trim() || "Mazo importado",
+      cards: r.cards.map(([n, q, s]) => ({ name: n, qty: q, side: !!s, have: 0, basic: /^(Snow-Covered )?(Plains|Island|Swamp|Mountain|Forest|Wastes)$/.test(n) })) }, false);
+  };
   $("#dk-ok", body).onclick = async () => {
     try {
       const r = await api("/api/mydecks", { import: { name: $("#dk-name", body).value.trim() || "Mi mazo", text: $("#dk-text", body).value } });
+      await addOwn();
       toast(`Mazo guardado (${r.cards} cartas distintas)`);
       store("deckTab", "mine");  // al volver, se ve en Mis mazos
       if (r.unknown.length) {
@@ -1020,6 +1138,32 @@ function autoGuide(d) {
   return `${T[a.plan]} ${T.keys}\n${T.auto}`;
 }
 
+// Una lista de torneo frente a la lista base del mismo arquetipo en el meta: qué cartas mete de más y cuáles quita
+async function compareSheet(d) {
+  const metas = (await api("/api/decks")).filter((x) => x.format === d.format && x.category !== "Rogue" && x.id !== d.id);
+  const A = d.archetype.toLowerCase(), words = A.split(/\W+/).filter((w) => w.length > 2);
+  const same = metas.find((x) => x.archetype.toLowerCase() === A) || metas.find((x) => A.includes(x.archetype.toLowerCase()) || x.archetype.toLowerCase().includes(A))
+    || metas.map((x) => [x, words.filter((w) => x.archetype.toLowerCase().includes(w)).length]).filter(([, n]) => n).sort((p, q) => q[1] - p[1])[0]?.[0];
+  const body = openSheet(`<h3>${esc(d.archetype)} frente a la lista base</h3><div id="cmp">${skeleton(2)}</div>`);
+  const pick = async (id) => {
+    const b = await api(`/api/deck?id=${encodeURIComponent(id)}`);
+    const count = (deck, side) => { const m = new Map(); for (const c of deck.cards) if (!!c.side === side) m.set(c.name, (m.get(c.name) || 0) + c.qty); return m; };
+    const diff = (side) => {
+      const a = count(d, side), base = count(b, side), rows = [];
+      for (const n of new Set([...a.keys(), ...base.keys()])) { const x = a.get(n) || 0, y = base.get(n) || 0; if (x !== y) rows.push([n, x - y, x, y]); }
+      return rows.sort((p, q) => q[1] - p[1]);
+    };
+    const block = (title, rows) => (rows.length ? `<h2>${title}</h2><div class="list">${rows.map(([n, dlt, x, y]) => `<div class="item cmp-row"><span class="cmp-d ${dlt > 0 ? "up" : "down"}">${dlt > 0 ? "+" : ""}${dlt}</span><div class="item-main"><div class="item-title">${esc(n)}</div><div class="item-meta">Esta lista: ${x} · Base: ${y}</div></div></div>`).join("")}</div>` : "");
+    const main = diff(false), side = diff(true);
+    $("#cmp", body).innerHTML = `<div class="hint">Comparada con «${esc(b.archetype)}» (${esc(b.event || "lista base del meta")}). En verde, lo que esta lista lleva de más; en rojo, lo que lleva de menos.</div>
+      ${metas.length > 1 ? `<div class="field"><label>Comparar con</label><select class="lang-sel" id="cmp-with">${metas.map((x) => `<option value="${esc(x.id)}" ${x.id === b.id ? "selected" : ""}>${esc(x.archetype)}</option>`).join("")}</select></div>` : ""}
+      ${block("Main", main)}${block("Banquillo", side)}${!main.length && !side.length ? `<div class="empty"><strong>Son iguales</strong>Las dos listas llevan las mismas cartas.</div>` : ""}`;
+    $("#cmp-with", body)?.addEventListener("change", (e) => pick(e.target.value));
+  };
+  if (!metas.length) { $("#cmp", body).innerHTML = `<div class="empty"><strong>No hay listas del meta de este formato</strong>Se descargan dos veces al día.</div>`; return; }
+  pick((same || metas[0]).id);
+}
+
 async function deckSheet(id, keep = null) {
   const body = keep ? $("#sheet-body") : openSheet(skeleton(3));
   const d = await api(`/api/deck?id=${encodeURIComponent(id)}`);
@@ -1060,6 +1204,7 @@ async function deckSheet(id, keep = null) {
       <button class="btn primary" id="share-missing" ${missing.length ? "" : "disabled"}>Compartir lo que falta</button>
     </div>
     <button class="btn block" id="dk-cm" style="margin-top:8px" ${missing.length ? "" : "disabled"}>${ico("cart")}Comprar lo que falta en Cardmarket</button>
+    ${!d.mine && !d.example && !d.base && d.format ? `<button class="btn block" id="dk-compare" style="margin-top:8px">${ico("scale")}Comparar con la lista base del meta</button>` : ""}
     <h2>Probar el mazo</h2>
     <div class="row-btns"><button class="btn" id="dk-hand">${ico("cards")}Mano de prueba</button><button class="btn" id="dk-prob">${ico("dice")}Probabilidades</button></div>
     <h2>Compartir el mazo</h2>
@@ -1119,6 +1264,7 @@ async function deckSheet(id, keep = null) {
     window.open("https://www.cardmarket.com/es/Magic/Wants", "_blank", "noopener");
   };
   $("#dk-hand", body).onclick = () => Play.handSheet(d);
+  $("#dk-compare", body)?.addEventListener("click", () => compareSheet(d));
   $("#dk-prob", body).onclick = () => Play.probSheet(d);
   $("#dk-img", body).onclick = () => shareDeckImage(d, main, side);
   $("#dk-pdf", body).onclick = () => Print.fromDeck(d, false);
@@ -2109,6 +2255,30 @@ async function priceChart(box, q) {
     </table></div>`;
 }
 
+// Ficha de carta: legalidad en los formatos principales, en qué mazos del meta se juega y las reglas oficiales (Scryfall)
+const LEGAL_SHOW = [["standard", "Estándar"], ["pioneer", "Pioneer"], ["modern", "Modern"], ["legacy", "Legacy"], ["vintage", "Vintage"],
+  ["pauper", "Pauper"], ["commander", "Commander"], ["premodern", "Premodern"], ["historic", "Historic"], ["timeless", "Timeless"]];
+async function cardExtra(box, name) {
+  if (!box) return;
+  const m = await api(`/api/cardmeta?name=${encodeURIComponent(name)}`).catch(() => null);
+  if (!m) return;
+  const st = (v) => (v === 1 ? ["ok", "Legal"] : v === 2 ? ["no", "Baneada"] : v === 3 ? ["re", "Restringida"] : ["off", "No legal"]);
+  box.innerHTML = `<h2>${ico("scales")}Legalidad</h2><div class="legal-grid">${LEGAL_SHOW.map(([k, n]) => { const [c, t] = st(m.legal[k]); return `<span class="legal ${c}" title="${t}"><b>${n}</b>${t}</span>`; }).join("")}</div>
+    ${m.meta.length ? `<h2>${ico("meta")}En el meta</h2><div class="list">${m.meta.map((f) => `<div class="item"><div class="item-main"><div class="item-title">${esc(META_FORMATS[f.format] || f.format)}</div>
+      <div class="item-meta">En ${plural(f.decks, "mazo", "mazos")} (${f.share} % del meta) · ${String(f.avg).replace(".", ",")} copias de media</div><div class="item-meta">${f.names.map(esc).join(", ")}</div></div></div>`).join("")}</div>` : ""}
+    <details class="guide" id="rulings"><summary>${ico("book")}Reglas oficiales (en inglés)</summary><div class="hint">Cargando…</div></details>`;
+  $("#rulings", box).addEventListener("toggle", async (e) => {
+    if (!e.target.open || e.target.dataset.done) return;
+    e.target.dataset.done = "1";
+    const out = e.target.querySelector(".hint");
+    try {
+      const c = await (await fetch(`https://api.scryfall.com/cards/named?exact=${encodeURIComponent(name)}`)).json();
+      const r = await (await fetch(c.rulings_uri)).json();
+      out.outerHTML = r.data?.length ? `<ul class="rulings">${r.data.map((x) => `<li><span class="sub">${esc(x.published_at)}</span> ${esc(x.comment)}</li>`).join("")}</ul>` : `<div class="hint">Esta carta no tiene aclaraciones oficiales.</div>`;
+    } catch { out.textContent = "Sin internet: no puedo cargar las reglas."; }
+  }, { once: false });
+}
+
 async function synergySheet(name, id, partner) {
   const body = openSheet(`<h3>Combinan con ${esc(name)}</h3>${skeleton(4)}`);
   try {
@@ -2118,12 +2288,14 @@ async function synergySheet(name, id, partner) {
         <figure><img src="${esc(partner.image)}" alt="${esc(partner.name)}"><figcaption>Hace sinergia con ${esc(partner.name)} (nueva)</figcaption></figure></div>`
       : `<img class="card-big" src="${esc(d.image)}" alt="${esc(d.name)}">`}
       <div id="price-chart"></div>
+      <div id="card-extra"></div>
       <div class="row-btns follow-row"><button class="btn" id="follow">${ico("follow")}Seguir precio</button><a class="btn" style="text-decoration:none" target="_blank" rel="noopener" href="${cardmarketUrl(d.name)}">${ico("cart")}Ver en Cardmarket</a></div>
       <h2>${ico("synergy")}Cartas que combinan</h2><div class="hint">Las cartas de todo Magic que mejor encajan con ella. "La tienes" = está en tu carpeta.</div>
       <div class="list">${d.cards.map(predRow).join("") || '<div class="hint">No he encontrado sinergias claras.</div>'}</div>
 `;
     bindPred(body);
     followButton(body, d.name);
+    cardExtra($("#card-extra", body), d.name);
     priceChart($("#price-chart", body), id ? { id } : { name: d.name });
   } catch (err) { body.innerHTML = `<div class="empty">${esc(err.message)}</div>`; }
 }
@@ -2864,7 +3036,7 @@ async function profileSheet() {
 
     <h2>Importar y copias de seguridad</h2>
     <button class="btn block" id="pf-import">${ico("import")}Importar cartas de otra app (CSV)</button>
-    <div class="hint">El CSV lleva todas tus carpetas y se puede importar aquí, en ManaBox o en Moxfield. La copia completa guarda también tus mazos y el perfil.</div>
+    <div class="hint">El CSV lleva todas tus carpetas y se puede importar aquí, en ManaBox o en Moxfield. La copia completa lo guarda todo en un archivo: cartas, carpetas, mazos, perfil, los perfiles de Vidas, lo que tienes en Imprimir (artes, imágenes y dorsos tuyos) y tus ajustes.</div>
     <button class="btn block" id="pf-csv">${ico("export")}Exportar todas mis cartas (CSV)</button>
     <div class="row-btns"><button class="btn" id="pf-mox">${ico("export")}Para Moxfield</button><button class="btn" id="pf-mana">${ico("export")}Para ManaBox</button></div>
     <button class="btn block" id="pf-json" style="margin-top:8px">${ico("save")}Copia completa (para otro móvil)</button>
@@ -2906,12 +3078,24 @@ async function profileSheet() {
       toast(how);
     };
   }
-  $("#pf-json", body).onclick = () => saveFile(`gather-in-one-copia-${day}.json`, Engine.exportUser(), "application/json");
+  // Lo que se guarda solo en este móvil (no en la cuenta) también va en la copia completa
+  const LOCAL_KEYS = ["lifeProfiles", "lifeSettings", "printList", "printOpt", "printArts", "printCustom", "printBack", "printLang", "trade",
+    "lang", "theme", "sounds", "scanLang", "scanBurst", "deckView", "deckSort", "alertTab"];
+  $("#pf-json", body).onclick = () => {
+    const data = JSON.parse(Engine.exportUser());
+    data._local = Object.fromEntries(LOCAL_KEYS.map((k) => [k, localStorage.getItem(k)]).filter(([, v]) => v != null));
+    saveFile(`gather-in-one-copia-${day}.json`, JSON.stringify(data), "application/json");
+  };
   $("#pf-restore", body).onchange = async (e) => {
     const f = e.target.files[0];
-    if (!f || !confirm(t("¿Reemplazar todo lo de este móvil (cartas, carpetas, mazos y perfil) por la copia?"))) return;
-    try { await Engine.importUser(await f.text()); toast("Copia restaurada"); closeSheet(); loadSummary(); render(); }
-    catch (err) { toast(err.message); }
+    if (!f || !confirm(t("¿Reemplazar todo lo de este móvil (cartas, carpetas, mazos, perfil, Vidas e Imprimir) por la copia?"))) return;
+    try {
+      const data = JSON.parse(await f.text()), local = data._local || {};
+      delete data._local;
+      await Engine.importUser(JSON.stringify(data));
+      for (const [k, v] of Object.entries(local)) if (LOCAL_KEYS.includes(k)) try { localStorage.setItem(k, v); } catch { /* sin espacio */ }
+      toast("Copia restaurada"); closeSheet(); setTimeout(() => location.reload(), 600);
+    } catch (err) { toast(err.message); }
   };
 }
 
@@ -3093,7 +3277,8 @@ async function boot() {
     const r = await Engine.load((msg, p) => {
       $("#boot-msg") && ($("#boot-msg").textContent = msg);
       $("#boot-bar") && ($("#boot-bar").style.width = `${Math.round((p || 0) * 100)}%`);
-    });
+    }, { quick: true });  // con lo guardado; los datos nuevos se miran justo después (refreshIfNew)
+    setTimeout(refreshIfNew, 1500);
     // En Android, la tarea en segundo plano ya avisa de los precios: aquí solo lo demás (colecciones que salen hoy…)
     for (const a of r.alerts) if (!(Runner && (a.kind === "price" || a.kind === "wish" || a.kind === "spike"))) notifyLocal(a);  // en Android ya avisa la tarea en segundo plano
     notifyNewEvents();
