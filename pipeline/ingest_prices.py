@@ -182,9 +182,9 @@ def main(force: bool = False):
             conn.executemany("INSERT INTO legal_status VALUES (?,?,?)", ((n, f, s) for (n, f), s in now_status.items()))
 
         # Día en que se empezó a usar la media de Cardmarket: comparar con días anteriores daría avisos falsos
-        conn.execute("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)")
-        if guide and not conn.execute("SELECT 1 FROM kv WHERE k = 'price_since'").fetchone():
-            conn.execute("INSERT INTO kv VALUES ('price_since', ?)", (day,))
+        conn.execute("CREATE TABLE IF NOT EXISTS price_source (k TEXT PRIMARY KEY, v TEXT)")
+        if guide and not conn.execute("SELECT 1 FROM price_source WHERE k = 'price_since'").fetchone():
+            conn.execute("INSERT INTO price_source VALUES ('price_since', ?)", (day,))
         conn.execute(
             "INSERT OR REPLACE INTO ingests VALUES (?,?,?,?,?)",
             (day, url, cards, priced, datetime.now(timezone.utc).isoformat(timespec="seconds")))

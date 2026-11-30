@@ -217,9 +217,9 @@ def norm(name: str) -> str:
 def price_since(conn):
     """Primer día con la media de venta de Cardmarket (antes, la tendencia de Scryfall): no se comparan precios de antes."""
     try:
-        r = conn.execute("SELECT v FROM kv WHERE k = 'price_since'").fetchone()
+        r = conn.execute("SELECT v FROM price_source WHERE k = 'price_since'").fetchone()
         return r[0] if r else ""
-    except Exception:  # noqa: BLE001 - base antigua sin la tabla kv
+    except Exception:  # noqa: BLE001 - base antigua sin la tabla price_source
         return ""
 
 
