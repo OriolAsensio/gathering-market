@@ -57,8 +57,12 @@ def main():
         try:
             fn()
         except BaseException:  # sigue con el resto aunque falle un paso
-            failed = True
             print(f"ERROR en {name}:\n{traceback.format_exc()}")
+            # Solo el paquete es imprescindible: si falla otro paso (torneos, avisos…), se publica igual lo que hay
+            if name == "paquete":
+                failed = True
+            else:
+                print(f"::warning::Falló el paso «{name}» (se publica igualmente): mira el registro")
     return 1 if failed else 0
 
 
