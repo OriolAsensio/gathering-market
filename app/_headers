@@ -1,0 +1,5 @@
+# Cloudflare Pages: que el navegador pregunte siempre por estos (los datos nuevos y la app nueva salen al momento)
+/version.json
+  Cache-Control: no-store
+/sw.js
+  Cache-Control: no-cache
