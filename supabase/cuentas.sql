@@ -61,3 +61,14 @@ revoke all on function public.gm_save(text, text, jsonb) from public;
 grant execute on function public.gm_signup(text, text) to anon, authenticated;
 grant execute on function public.gm_load(text, text) to anon, authenticated;
 grant execute on function public.gm_save(text, text, jsonb) to anon, authenticated;
+
+-- Borrar tu cuenta y todo lo guardado en la nube (botón «Borrar mi cuenta» del perfil). Error BAD_LOGIN si la contraseña no es correcta.
+create or replace function public.gm_delete(p_user text, p_pass text) returns boolean
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  delete from gm_users where username = lower(p_user) and pass_hash = crypt(p_pass, pass_hash);
+  if not found then raise exception 'BAD_LOGIN'; end if;
+  return true;
+end $$;
+revoke all on function public.gm_delete(text, text) from public;
+grant execute on function public.gm_delete(text, text) to anon, authenticated;

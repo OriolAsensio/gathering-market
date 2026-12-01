@@ -15,6 +15,24 @@ const LANG = (() => {
 
 const EXACT = [
   // Añadidos 2026-11-25: orden de cartas y textos que faltaban
+  ["Únete a Gather in One, el mejor gestor de tu colección de Magic que existe: te crea mazos con tus cartas, te imprime proxies (y puedes subir los tuyos), te da los precios de mercado de Cardmarket, el meta y los torneos de cada formato, un contador de vidas y mucho más.", "Join Gather in One, the best Magic collection manager out there: it builds decks from your cards, prints proxies (and you can upload your own), gives you Cardmarket market prices, the meta and tournaments of every format, a life counter and much more.", "Uneix-te a Gather in One, el millor gestor de la teva col·lecció de Magic que existeix: et crea baralles amb les teves cartes, t'imprimeix proxies (i pots pujar els teus), et dona els preus de mercat de Cardmarket, el meta i els tornejos de cada format, un comptador de vides i molt més."],
+  ["Privacidad", "Privacy", "Privadesa"],
+  ["Borrar mi cuenta", "Delete my account", "Esborrar el meu compte"],
+  ["Cuenta borrada", "Account deleted", "Compte esborrat"],
+  ["Datos de la nube borrados", "Cloud data deleted", "Dades del núvol esborrades"],
+  ["¿Borrar tu cuenta y todo lo guardado en la nube? No se puede deshacer. Lo de este móvil se queda aquí.", "Delete your account and everything saved in the cloud? This can't be undone. What's on this phone stays here.", "Esborrar el teu compte i tot el que hi ha desat al núvol? No es pot desfer. El d'aquest mòbil es queda aquí."],
+  ["Gather in One no tiene anuncios, ni rastreadores, ni estadísticas de uso. No vende ni comparte tus datos con nadie.", "Gather in One has no ads, no trackers and no usage analytics. It doesn't sell or share your data with anyone.", "Gather in One no té anuncis, ni rastrejadors, ni estadístiques d'ús. No ven ni comparteix les teves dades amb ningú."],
+  ["Sin cuenta", "Without an account", "Sense compte"],
+  ["Con cuenta", "With an account", "Amb compte"],
+  ["Servicios externos", "External services", "Serveis externs"],
+  ["Borrar tus datos", "Deleting your data", "Esborrar les teves dades"],
+  ["Todo (cartas, carpetas, mazos, perfil y ajustes) se guarda solo en este dispositivo.", "Everything (cards, folders, decks, profile and settings) is stored only on this device.", "Tot (cartes, carpetes, baralles, perfil i ajustos) es desa només en aquest dispositiu."],
+  ["Se guardan en la nube (Supabase) tu nombre de usuario y tus cartas, carpetas, mazos y perfil, para verlos en otro móvil o en la web. Sin correo. Tu contraseña no sale del dispositivo: se envía una clave derivada de ella, que allí se guarda cifrada.", "Your username and your cards, folders, decks and profile are saved to the cloud (Supabase), so you can see them on another phone or on the web. No email. Your password never leaves the device: a key derived from it is sent and stored encrypted there.", "Es desen al núvol (Supabase) el teu nom d'usuari i les teves cartes, carpetes, baralles i perfil, per veure'ls en un altre mòbil o al web. Sense correu. La teva contrasenya no surt del dispositiu: s'hi envia una clau derivada, que allà es desa xifrada."],
+  ["Los perfiles y las fotos de Vidas se quedan solo en este dispositivo: nunca se suben a la nube. Solo salen si tú haces una copia completa (un archivo que guardas tú).", "Life profiles and photos stay only on this device: they are never uploaded to the cloud. They only leave it if you make a full backup (a file you keep yourself).", "Els perfils i les fotos de Vides es queden només en aquest dispositiu: mai no es pugen al núvol. Només en surten si tu fas una còpia completa (un arxiu que deses tu)."],
+  ["Las fotos de la cámara se leen en el propio dispositivo y no se guardan ni se envían a ningún sitio.", "Camera photos are read on the device itself and are neither saved nor sent anywhere.", "Les fotos de la càmera es llegeixen al mateix dispositiu i no es desen ni s'envien enlloc."],
+  ["Tus imágenes y dorsos se quedan en este dispositivo.", "Your images and card backs stay on this device.", "Les teves imatges i dorsos es queden en aquest dispositiu."],
+  ["Las imágenes y reglas de las cartas vienen de Scryfall, y el lector del escáner de jsDelivr. Como cualquier web, esos servicios ven tu dirección IP al pedirlas.", "Card images and rulings come from Scryfall, and the scanner's reader from jsDelivr. Like any website, those services see your IP address when they're requested.", "Les imatges i regles de les cartes vénen de Scryfall, i el lector de l'escàner de jsDelivr. Com qualsevol web, aquests serveis veuen la teva adreça IP en demanar-les."],
+  ["«Borrar mi cuenta» (en el perfil) elimina tu cuenta y todo lo guardado en la nube. Lo de este dispositivo se borra borrando los datos de la app o del navegador.", "«Delete my account» (in the profile) removes your account and everything saved in the cloud. What's on this device is deleted by clearing the app's or browser's data.", "«Esborrar el meu compte» (al perfil) elimina el teu compte i tot el que hi ha desat al núvol. El d'aquest dispositiu s'esborra esborrant les dades de l'app o del navegador."],
   ["Todos los idiomas", "All languages", "Tots els idiomes"],
   ["Buscar", "Search", "Cercar"],
   ["Carta, mazo, colección o torneo…", "Card, deck, set or tournament…", "Carta, baralla, col·lecció o torneig…"],
@@ -1411,6 +1429,8 @@ const RULES = [
   [/^No encuentro nada con «(.+)»\.$/, "I can't find anything for «$1».", "No trobo res amb «$1»."],
   [/^(.+): gana (.+) \((.+)\)$/, "$1: $2 wins ($3)", "$1: guanya $2 ($3)"],
   [/^(\d+) cartas? añadidas? a tu colección$/, "$1 cards added to your collection", "$1 cartes afegides a la teva col·lecció"],
+  [/^Primera visita: descargando todas las cartas \((.+)\)\. Solo pasa una vez; luego abre al momento, también sin internet\.$/, "First visit: downloading every card ($1). This only happens once; after that it opens instantly, even offline.", "Primera visita: descarregant totes les cartes ($1). Només passa un cop; després s'obre a l'instant, també sense internet."],
+  [/^Descargando el códice de cartas… (.+)$/, "Downloading the card codex… $1", "Descarregant el còdex de cartes… $1"],
 ];
 
 const COL = { en: 1, ca: 2 };

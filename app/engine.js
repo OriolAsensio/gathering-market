@@ -82,11 +82,13 @@ const Engine = (() => {
     return (extras[file] = JSON.parse(rec.text));
   }
 
+  let SIZES = {};  // tamaño real de cada archivo (version.json): la barra de descarga va exacta
   async function fetchText(file, onProgress) {
     const res = await fetch(PACK + file + (file === "version.json" ? `?t=${Date.now()}` : ""), { cache: "no-store" });
     if (!res.ok) throw new Error(`No se ha podido descargar ${file} (${res.status})`);
     if (!onProgress || !res.body || !res.headers.get("content-length")) return res.text();
-    const total = +res.headers.get("content-length");
+    // content-length es lo que viaja (comprimido) y aquí se cuenta lo descomprimido: si se pasa, la barra sigue avanzando más despacio
+    let total = SIZES[file] || +res.headers.get("content-length");
     const reader = res.body.getReader();
     const chunks = [];
     let got = 0;
@@ -95,7 +97,8 @@ const Engine = (() => {
       if (done) break;
       chunks.push(value);
       got += value.length;
-      onProgress(Math.min(1, got / total));
+      if (got > total * 0.95) total = got * 1.4;
+      onProgress(got / total, got);
     }
     return new TextDecoder().decode(await new Blob(chunks).arrayBuffer());
   }
@@ -114,6 +117,7 @@ const Engine = (() => {
       if (src === SOURCES[0] || !saved.day || version.day > saved.day) break;
       version = null;
     }
+    SIZES = version?.sizes || {};
     const fresh = async (key, file, changed, progress) => {
       let text = await kvGet(key);
       if (version && (changed || !text)) {
@@ -125,7 +129,9 @@ const Engine = (() => {
     const newCards = version && version.cards_version !== saved.cards_version;
     const newDay = version && version.day !== saved.day;
     onProgress("Abriendo el códice de cartas…", 0);
-    const cardsText = await fresh("cards", "cards.json", newCards, (p) => onProgress("Descargando el códice de cartas…", p));
+    const mb = (b) => `${(b / 1048576).toFixed(1).replace(".", ",")} MB`;
+    const firstTime = !saved.day;
+    const cardsText = await fresh("cards", "cards.json", newCards, (p, b) => onProgress(firstTime ? `Primera visita: descargando todas las cartas (${mb(b)}). Solo pasa una vez; luego abre al momento, también sin internet.` : `Descargando el códice de cartas… ${mb(b)}`, p));
     if (!cardsText) throw new Error("Hace falta conexión a internet la primera vez para descargar las cartas.");
     onProgress("Consultando a los mercaderes…", 0);
     const pricesText = await fresh("prices", "prices.json", newDay || newCards, (p) => onProgress("Consultando a los mercaderes…", p));

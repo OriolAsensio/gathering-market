@@ -212,16 +212,18 @@ function tourSheet(t) {
       <div class="item-main"><div class="item-title">${esc(d.archetype)}</div><div class="item-meta">${esc(d.player)}${d.has_list ? ` · Tienes el ${d.owned_pct}%` : " · sin lista"}</div></div>${d.has_list ? `<div class="item-side"><div class="price">${euro(d.price)}</div></div>` : ""}</button>`).join("")}</div>`);
   body.querySelectorAll("[data-id]").forEach((x) => (x.onclick = () => deckSheet(x.dataset.id)));
 }
-if (window.Capacitor?.isNativePlatform?.()) $("#share-btn").hidden = true;
-else {
-  $("#share-btn").innerHTML = ico("share");
-  $("#share-btn").onclick = async () => {
-    const url = location.origin + location.pathname;
-    try { if (navigator.share) return await navigator.share({ title: "Gather in One", text: t("Precios, colecciones y mazos de Magic"), url }); }
-    catch (e) { if (/abort|cancel/i.test(String(e?.name || e))) return; }
-    copy(url, t("Enlace copiado: pásaselo a quien quieras"));
-  };
-}
+// Compartir la web (también desde la app de Android: se comparte el enlace de la web)
+$("#share-btn").innerHTML = ico("share");
+$("#share-btn").onclick = async () => {
+  const native = window.Capacitor?.isNativePlatform?.();
+  const url = native ? "https://oriolasensio.github.io/gathering-market/" : location.origin + location.pathname;
+  const text = t("Únete a Gather in One, el mejor gestor de tu colección de Magic que existe: te crea mazos con tus cartas, te imprime proxies (y puedes subir los tuyos), te da los precios de mercado de Cardmarket, el meta y los torneos de cada formato, un contador de vidas y mucho más.");
+  try {
+    if (native && window.Capacitor.Plugins?.Share) return await window.Capacitor.Plugins.Share.share({ title: "Gather in One", text, url });
+    if (navigator.share) return await navigator.share({ title: "Gather in One", text, url });
+  } catch (e) { if (/abort|cancel/i.test(String(e?.name || e?.message || e))) return; }
+  copy(`${text} ${url}`, t("Enlace copiado: pásaselo a quien quieras"));
+};
 $("#lang-btn").onclick = () => {
   const body = openSheet(`<h3>Idioma · Language · Idioma</h3><div class="list">${Object.entries(LANGS).map(([k, n]) => `
     <button class="item ${k === LANG ? "on" : ""}" data-lang="${k}"><div class="item-main"><div class="item-title">${k === LANG ? ico("check") : ""}${n}</div></div></button>`).join("")}</div>`);
@@ -526,7 +528,8 @@ async function todayCard(box) {
   try {
     const [events, mov, tours] = await Promise.all([api("/api/events"), api("/api/movers?scope=collection&days=1&min=0").catch(() => null), api("/api/tournaments").catch(() => [])]);
     const since = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
-    const ev = events.filter((e) => e.kind !== "price" && e.kind !== "wish" && (e.day || "") >= since).slice(0, 4);
+    const seen = new Set();  // el mismo aviso repetido varios días sale una vez
+    const ev = events.filter((e) => e.kind !== "price" && e.kind !== "wish" && (e.day || "") >= since && !seen.has(e.title) && seen.add(e.title)).slice(0, 4);
     const moves = mov ? [...(mov.up || []).slice(0, 2), ...(mov.down || []).slice(0, 2)] : [];
     const feat = tours.filter((t) => t.featured && t.top?.[0]).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")))[0];
     if (!ev.length && !moves.length && !feat) return;
@@ -3019,7 +3022,8 @@ async function profileSheet() {
          <label class="toggle" style="margin:6px 0"><input type="checkbox" id="pf-lock" ${p.lock ? "checked" : ""}> Pedir la contraseña al abrir la app</label>
          <div id="pf-lockpass" hidden><input class="search" id="pf-lockpw" type="password" autocomplete="current-password" placeholder="Tu contraseña, para activarlo">
            <button class="btn primary block" id="pf-lockok" style="margin-top:6px">Activar</button></div>
-         <div class="row-btns"><button class="btn" id="cl-out">Cerrar sesión</button><button class="btn primary" id="cl-push">${ico("cloud")}Guardar ahora</button></div>`
+         <div class="row-btns"><button class="btn" id="cl-out">Cerrar sesión</button><button class="btn primary" id="cl-push">${ico("cloud")}Guardar ahora</button></div>
+         <button class="btn block danger" id="cl-delete" style="margin-top:8px">Borrar mi cuenta</button>`
       : accountForm()}
     <label class="toggle" style="margin-top:10px"><input type="checkbox" id="pf-sound" ${store("sounds") === "0" ? "" : "checked"}> ${ico("bell")}Sonidos al añadir cartas</label>
 
@@ -3041,7 +3045,7 @@ async function profileSheet() {
     <div class="row-btns"><button class="btn" id="pf-mox">${ico("export")}Para Moxfield</button><button class="btn" id="pf-mana">${ico("export")}Para ManaBox</button></div>
     <button class="btn block" id="pf-json" style="margin-top:8px">${ico("save")}Copia completa (para otro móvil)</button>
     <label class="btn block" for="pf-restore" style="margin-top:8px">${ico("refresh")}Restaurar una copia completa</label><input type="file" id="pf-restore" accept=".json,application/json" hidden>
-    <button class="btn block" id="pf-credits" style="margin-top:14px">Créditos</button>`;
+    <div class="row-btns" style="margin-top:14px"><button class="btn" id="pf-privacy">Privacidad</button><button class="btn" id="pf-credits">Créditos</button></div>`;
   body.querySelectorAll("[data-set]").forEach((b) => (b.onclick = () => setSheet(b.dataset.set)));
   bindAccountForm(body, profileSheet);
   $("#pf-lock", body)?.addEventListener("change", async (e) => {
@@ -3060,11 +3064,17 @@ async function profileSheet() {
     if (!confirm(t("¿Cerrar sesión? Lo de este móvil se queda aquí; tu cuenta sigue guardada en la nube."))) return;
     Cloud.logout(); toast("Sesión cerrada"); profileSheet();
   });
+  $("#cl-delete", body)?.addEventListener("click", async () => {
+    if (!confirm(t("¿Borrar tu cuenta y todo lo guardado en la nube? No se puede deshacer. Lo de este móvil se queda aquí."))) return;
+    try { toast((await Cloud.remove()) ? "Cuenta borrada" : "Datos de la nube borrados"); profileSheet(); }
+    catch (e) { toast(e.message); }
+  });
   $("#cl-push", body)?.addEventListener("click", () => Cloud.push().then(() => toast("Guardado en la nube")).catch((e) => toast(e.message)));
   $("#pf-sound", body).onchange = (e) => { store("sounds", e.target.checked ? "1" : "0"); if (e.target.checked) Sfx.card(5); };
   const day = new Date().toISOString().slice(0, 10);
   $("#pf-import", body).onclick = importSheet;
   $("#pf-credits", body).onclick = creditsSheet;
+  $("#pf-privacy", body).onclick = privacySheet;
   $("#pf-csv", body).onclick = async () => {
     const r = await api("/api/exportcsv");
     if (!r.rows) return toast("Aún no tienes cartas");
@@ -3101,7 +3111,7 @@ async function profileSheet() {
 
 // ---------- tu cuenta: nombre y contraseña; se crea directamente en la nube ----------
 function accountForm() {
-  return `<div class="hint">Con un nombre y una contraseña tus cartas, carpetas y mazos se guardan en la nube y los ves en cualquier móvil, también en iPhone desde la web. Sin correo.</div>
+  return `<div class="hint">Con un nombre y una contraseña tus cartas, carpetas y mazos se guardan en la nube y los ves en cualquier móvil, también en iPhone desde la web. Sin correo. <a href="#" class="privacy-link">Privacidad</a></div>
     <form id="acc-form" autocomplete="on">
       <input class="search" id="cl-user" name="username" autocomplete="username" autocapitalize="none" placeholder="Nombre de usuario">
       <input class="search" id="cl-pass" name="password" type="password" autocomplete="current-password" placeholder="Contraseña (mínimo 6)" style="margin-top:8px">
@@ -3132,6 +3142,23 @@ function bindAccountForm(root, after) {
   $("#cl-new", root)?.addEventListener("click", () => enter(true));
 }
 // La primera vez (sin cuenta): crear cuenta o entrar, o "Ahora no"
+// ---------- privacidad: qué se guarda y dónde ----------
+function privacySheet() {
+  const item = (title, text) => `<div class="item"><div class="item-main"><div class="item-title">${title}</div><div class="item-meta">${text}</div></div></div>`;
+  openSheet(`<h3>Privacidad</h3>
+    <div class="hint">Gather in One no tiene anuncios, ni rastreadores, ni estadísticas de uso. No vende ni comparte tus datos con nadie.</div>
+    <div class="list">
+      ${item("Sin cuenta", "Todo (cartas, carpetas, mazos, perfil y ajustes) se guarda solo en este dispositivo.")}
+      ${item("Con cuenta", "Se guardan en la nube (Supabase) tu nombre de usuario y tus cartas, carpetas, mazos y perfil, para verlos en otro móvil o en la web. Sin correo. Tu contraseña no sale del dispositivo: se envía una clave derivada de ella, que allí se guarda cifrada.")}
+      ${item("Vidas", "Los perfiles y las fotos de Vidas se quedan solo en este dispositivo: nunca se suben a la nube. Solo salen si tú haces una copia completa (un archivo que guardas tú).")}
+      ${item("Escáner", "Las fotos de la cámara se leen en el propio dispositivo y no se guardan ni se envían a ningún sitio.")}
+      ${item("Imprimir", "Tus imágenes y dorsos se quedan en este dispositivo.")}
+      ${item("Servicios externos", "Las imágenes y reglas de las cartas vienen de Scryfall, y el lector del escáner de jsDelivr. Como cualquier web, esos servicios ven tu dirección IP al pedirlas.")}
+      ${item("Borrar tus datos", "«Borrar mi cuenta» (en el perfil) elimina tu cuenta y todo lo guardado en la nube. Lo de este dispositivo se borra borrando los datos de la app o del navegador.")}
+    </div>`);
+}
+document.addEventListener("click", (e) => { if (e.target.closest?.(".privacy-link")) { e.preventDefault(); privacySheet(); } });
+
 function accountWelcome() {
   if (!Cloud.ready || Cloud.user || store("accountAsked")) return;
   const body = openSheet(`<h3>Tu cuenta</h3>${accountForm()}<button class="btn block" id="acc-later" style="margin-top:10px">Ahora no</button>`);
@@ -3196,6 +3223,18 @@ const Cloud = (() => {
       return row;
     },
     logout() { clearTimeout(timer); session = null; persist(); },
+    /** Borra la cuenta de la nube. Si la base aún no tiene gm_delete (supabase/cuentas.sql), al menos vacía lo guardado. */
+    async remove() {
+      let full = true;
+      try { await rpc("gm_delete", { p_user: session.user, p_pass: session.key }); }
+      catch (e) {
+        if (!/gm_delete|function|404/i.test(e.message)) throw e;
+        await rpc("gm_save", { p_user: session.user, p_pass: session.key, p_data: {} });
+        full = false;
+      }
+      clearTimeout(timer); session = null; persist();
+      return full;
+    },
     async check(pass) { return !!session && (await hashPassword(pass, `gathering-market:${session.user}`)) === session.key; },
     /** Al abrir la app: baja lo guardado desde otro móvil o sube lo que cambió aquí sin conexión. */
     async sync() {
@@ -3397,6 +3436,16 @@ function notifyLocal(e) {
   const LN = window.Capacitor?.Plugins?.LocalNotifications;
   if (!LN) return;
   LN.schedule({ notifications: [{ id: Math.floor(Math.random() * 2 ** 31), title: String(e.title).replace(/^\p{Extended_Pictographic}️?\s*/u, ""), body: e.body || "" }] }).catch(() => {});  // sin emojis
+}
+
+
+// Web: guardar la app para que abra sin internet (sw.js). La primera vez se guarda también lo que ya se ha cargado.
+if ("serviceWorker" in navigator && !window.Capacitor?.isNativePlatform?.() && location.protocol.startsWith("http")) {
+  navigator.serviceWorker.register("sw.js").then(() => setTimeout(() => {
+    const urls = [location.href.split("#")[0], ...performance.getEntriesByType("resource").map((r) => r.name)]
+      .filter((u) => u.startsWith(location.origin) && !/\.json(\?|$)/.test(u));
+    caches.open("gio-app").then((c) => Promise.all(urls.map((u) => c.match(u).then((hit) => hit || c.add(u)).catch(() => {}))));
+  }, 8000)).catch(() => {});
 }
 
 boot();

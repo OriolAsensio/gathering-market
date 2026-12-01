@@ -1,7 +1,7 @@
 {
   "name": "Gather in One",
   "short_name": "Gather in One",
-  "description": "Precios de tus cartas de Magic, colecciones, meta de Pauper y constructor de mazos",
+  "description": "El gestor de tu colección de Magic: crea mazos con tus cartas, imprime proxies, precios de mercado, meta y torneos de cada formato y contador de vidas",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#140e09",

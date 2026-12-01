@@ -1,4 +1,4 @@
-# Gathering Market
+# Gather in One
 
 App de Android personal (estética de fantasía medieval) para seguir el precio de mis cartas de
 Magic, completar colecciones, ver el meta de Pauper y qué mazos puedo montar, crear mazos con mis

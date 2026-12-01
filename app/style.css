@@ -134,6 +134,7 @@ h2::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg
   text-shadow: 0 1px 0 rgba(255, 240, 200, .35);
 }
 .btn.block { width: 100%; }
+.btn.danger { color: #e05a4f; border-color: rgba(224, 90, 79, .45); }
 .btn:disabled { opacity: .5; }
 .row-btns { display: flex; gap: 8px; margin-top: 12px; }
 .row-btns .btn { flex: 1; }

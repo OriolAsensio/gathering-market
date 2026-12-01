@@ -90,10 +90,10 @@ def main():
         if nxt >= today and (not row or row[0] != nxt.isoformat()):  # fecha nueva: avisar una vez
             add_event(conn, today.isoformat(), "bans",
                       f"📅 Próximo anuncio de baneos: {when}", "Wizards anuncia ese día los baneos de todos los formatos (Estándar, Pioneer, Modern, Legacy, Vintage, Pauper y Commander).")
-        if timedelta(0) <= nxt - today <= timedelta(days=3):
-            add_event(conn, today.isoformat(), "bans",
-                      "📅 Hoy hay anuncio de baneos" if nxt == today else f"📅 Anuncio de baneos el {when}",
-                      "Las cartas baneadas aparecerán aquí en cuanto Scryfall las actualice.")
+        title = "📅 Hoy hay anuncio de baneos" if nxt == today else f"📅 Anuncio de baneos el {when}"
+        recent = conn.execute("SELECT 1 FROM events WHERE title = ? AND day >= ?", (title, (today - timedelta(days=7)).isoformat())).fetchone()
+        if timedelta(0) <= nxt - today <= timedelta(days=3) and not recent:  # una vez, no cada día de los tres anteriores
+            add_event(conn, today.isoformat(), "bans", title, "Las cartas baneadas aparecerán aquí en cuanto Scryfall las actualice.")
         # El anuncio ya publicado (hoy o hace poco): sus cambios, al momento
         last = date.fromisoformat(row[0]) if row else None
         for d in {x for x in (last, nxt) if x and timedelta(0) <= today - x <= timedelta(days=3)}:
