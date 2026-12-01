@@ -110,7 +110,7 @@ async function loadSummary() {
   $("#top-label").textContent = s.collection_id === 1 ? "Valor de mis cartas" : s.collection;
   api("/api/collections").then((l) => $("#top-label").classList.toggle("multi", l.length > 1));
   $("#top-value").textContent = euro(s.value);
-  let sub = `${plural(s.cards, "carta", "cartas")} · Cardmarket, ${new Date(s.day).toLocaleDateString("es-ES", { day: "numeric", month: "short" })}`;
+  let sub = `${plural(s.cards, "carta", "cartas")} · Cardmarket, ${new Date(s.day).toLocaleDateString(DATE_LOCALE(), { day: "numeric", month: "short" })}`;
   if (s.prev_value != null && s.value != null && s.cards) {
     const d = s.value - s.prev_value;
     sub = `<span class="${d >= 0 ? "up" : "down"}">${d >= 0 ? "▲" : "▼"} ${euro(Math.abs(d))} desde ayer</span> · ${sub}`;
@@ -203,10 +203,12 @@ function globalSearch() {
     }, 250);
   };
 }
+// Fechas en el idioma de la app (las traducciones no tocan los nombres de los meses)
+const DATE_LOCALE = () => ({ en: "en-GB", ca: "ca-ES" })[document.documentElement.lang] || "es-ES";
 // Un torneo: su top con jugador y arquetipo; las listas que hay se abren (y se comparan con la lista base del meta)
 function tourSheet(t) {
-  const fdate = (d) => (d ? new Date(d).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" }) : "");
-  const body = openSheet(`<h3>${esc(t.name)}</h3><div class="sub">${esc(META_FORMATS[t.format] || t.format || "")} · ${esc(t.place || "")} · ${fdate(t.date)}${t.players ? ` · ${t.players} jugadores` : ""}</div>
+  const fdate = (d) => (d ? new Date(d).toLocaleDateString(DATE_LOCALE(), { day: "numeric", month: "short", year: "numeric" }) : "");
+  const body = openSheet(`<h3>${esc(t.name)}</h3><div class="sub">${esc(META_FORMATS[t.format] || t.format || "")} · ${esc(t.place || "")} · ${fdate(t.date)}${t.players ? ` · <span>${t.players} jugadores</span>` : ""}</div>
     <div class="hint">Toca un mazo con lista para verla (y compararla con la lista base del meta).</div>
     <div class="list">${t.top.map((d) => `<button class="item tour-row" ${d.has_list ? `data-id="${esc(d.id)}"` : "disabled"}><span class="tour-rank ${d.rank === "1" ? "win" : ""}">${d.rank === "1" ? `${ico("trophy")}1º` : `${esc(d.rank)}º`}</span>
       <div class="item-main"><div class="item-title">${esc(d.archetype)}</div><div class="item-meta">${esc(d.player)}${d.has_list ? ` · Tienes el ${d.owned_pct}%` : " · sin lista"}</div></div>${d.has_list ? `<div class="item-side"><div class="price">${euro(d.price)}</div></div>` : ""}</button>`).join("")}</div>`);
@@ -982,7 +984,7 @@ async function winnersView(box, format = "PAU") {
   const all = tours;
   tours = all.filter((t) => (t.format || "PAU") === format);
   if (!tours.length) { box.innerHTML = `<div class="empty"><strong>Aún no hay torneos de ${esc(META_FORMATS[format] || format)}</strong>Se descargan con el meta, dos veces al día.</div>`; return; }
-  const fdate = (d) => (d ? new Date(d).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" }) : "");
+  const fdate = (d) => (d ? new Date(d).toLocaleDateString(DATE_LOCALE(), { day: "numeric", month: "short", year: "numeric" }) : "");
   const place = (r) => (r === "1" ? `${ico("trophy")}1º` : `${esc(r)}º`);
   const deckRow = (d) => `<button class="item tour-row" ${d.has_list ? `data-id="${esc(d.id)}"` : "disabled"}>
       <span class="tour-rank ${d.rank === "1" ? "win" : ""}">${place(d.rank)}</span>
@@ -992,26 +994,26 @@ async function winnersView(box, format = "PAU") {
   const SERIES = [[1, "Torneo destacado: Super Pauper", "El Super Pauper de inGenio BCN Games (Barcelona), de MTGTop8. Toca un mazo para ver la lista y qué cartas tienes."],
     [2, "Torneo destacado: Paupergeddon", "El Paupergeddon de Lucca (Italia), el torneo de Pauper más grande del mundo. Toca un mazo para ver la lista."],
     [3, "Torneo destacado: Lliga Catalana de Legacy", "La Lliga Catalana de Legacy (inGenio Games, Barcelona), de MTGTop8. Toca un mazo para ver la lista y qué cartas tienes."]];
-  const tourCard = (t) => `<div class="tour-card featured"><div class="tour-head"><b>${esc(t.name)}</b><span class="sub">${fdate(t.date)}${t.players ? ` · ${t.players} jugadores` : ""}</span></div>
+  const tourCard = (t) => `<div class="tour-card featured"><div class="tour-head"><b>${esc(t.name)}</b><span class="sub">${fdate(t.date)}${t.players ? ` · <span>${t.players} jugadores</span>` : ""}</span></div>
         <div class="list">${t.top.slice(0, 8).map(deckRow).join("")}</div></div>`;
   box.innerHTML = `${SERIES.map(([n, title, hint]) => {
       // La última edición, abierta; las anteriores, en una lista (cada una se abre con su top)
       const ts = tours.filter((t) => t.featured === n).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || b.id - a.id);
       return ts.length ? `<h2>${ico("trophy")}${title}</h2><div class="hint">${hint}</div>${tourCard(ts[0])}
         ${ts.length > 1 ? `<details class="guide"><summary>Ediciones anteriores (${ts.length - 1})</summary><div class="list">${ts.slice(1).map((t) => `<button class="item tour-open" data-t="${t.id}"><div class="item-main"><div class="item-title">${esc(t.name)}</div>
-          <div class="item-meta">${fdate(t.date)}${t.players ? ` · ${t.players} jugadores` : ""}</div>${t.top[0] ? `<div class="item-meta"><span class="chip gold">${ico("trophy")}${esc(t.top[0].archetype)}</span>${esc(t.top[0].player)}</div>` : ""}</div></button>`).join("")}</div></details>` : ""}` : "";
+          <div class="item-meta">${fdate(t.date)}${t.players ? ` · <span>${t.players} jugadores</span>` : ""}</div>${t.top[0] ? `<div class="item-meta"><span class="chip gold">${ico("trophy")}${esc(t.top[0].archetype)}</span>${esc(t.top[0].player)}</div>` : ""}</div></button>`).join("")}</div></details>` : ""}` : "";
     }).join("")}
     <h2>Últimos torneos</h2><div class="hint">El mazo ganador de los últimos torneos de ${esc(META_FORMATS[format] || format)} en MTGTop8. Toca un torneo para ver su top.</div>
     <div class="list">${recent.map((t) => {
       const w = t.top[0];
       return `<button class="item tour-open" data-t="${t.id}"><div class="item-main"><div class="item-title">${esc(t.name)}</div>
-        <div class="item-meta">${esc(t.place)} · ${fdate(t.date)}${t.players ? ` · ${t.players} jugadores` : ""}</div>
+        <div class="item-meta">${esc(t.place)} · ${fdate(t.date)}${t.players ? ` · <span>${t.players} jugadores</span>` : ""}</div>
         ${w ? `<div class="item-meta"><span class="chip gold">${ico("trophy")}${esc(w.archetype)}</span>${esc(w.player)}</div>` : ""}</div></button>`;
     }).join("")}</div>`;
   box.querySelectorAll("[data-id]").forEach((b) => (b.onclick = () => deckSheet(b.dataset.id)));
   box.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => {
     const t = tours.find((x) => x.id === +b.dataset.t);
-    const body = openSheet(`<h3>${esc(t.name)}</h3><div class="sub">${esc(t.place)} · ${fdate(t.date)}${t.players ? ` · ${t.players} jugadores` : ""}</div>
+    const body = openSheet(`<h3>${esc(t.name)}</h3><div class="sub">${esc(t.place)} · ${fdate(t.date)}${t.players ? ` · <span>${t.players} jugadores</span>` : ""}</div>
       <div class="hint">Del ganador está la lista completa; del resto, el arquetipo y el jugador.</div>
       <div class="list">${t.top.map(deckRow).join("")}</div>`);
     body.querySelectorAll("[data-id]").forEach((x) => (x.onclick = () => deckSheet(x.dataset.id)));
@@ -2268,7 +2270,7 @@ async function cardExtra(box, name) {
   const st = (v) => (v === 1 ? ["ok", "Legal"] : v === 2 ? ["no", "Baneada"] : v === 3 ? ["re", "Restringida"] : ["off", "No legal"]);
   box.innerHTML = `<h2>${ico("scales")}Legalidad</h2><div class="legal-grid">${LEGAL_SHOW.map(([k, n]) => { const [c, t] = st(m.legal[k]); return `<span class="legal ${c}" title="${t}"><b>${n}</b>${t}</span>`; }).join("")}</div>
     ${m.meta.length ? `<h2>${ico("meta")}En el meta</h2><div class="list">${m.meta.map((f) => `<div class="item"><div class="item-main"><div class="item-title">${esc(META_FORMATS[f.format] || f.format)}</div>
-      <div class="item-meta">En ${plural(f.decks, "mazo", "mazos")} (${f.share} % del meta) · ${String(f.avg).replace(".", ",")} copias de media</div><div class="item-meta">${f.names.map(esc).join(", ")}</div></div></div>`).join("")}</div>` : ""}
+      <div class="item-meta">En ${plural(f.decks, "mazo", "mazos")} (${String(f.share).replace(".", ",")} % del meta) · ${String(f.avg).replace(".", ",")} ${f.avg === 1 ? "copia" : "copias"} de media</div><div class="item-meta">${f.names.map(esc).join(", ")}</div></div></div>`).join("")}</div>` : ""}
     <details class="guide" id="rulings"><summary>${ico("book")}Reglas oficiales (en inglés)</summary><div class="hint">Cargando…</div></details>`;
   $("#rulings", box).addEventListener("toggle", async (e) => {
     if (!e.target.open || e.target.dataset.done) return;
@@ -3015,7 +3017,7 @@ async function profileSheet() {
   const got = m.ladder.filter((x) => x.done);
   body.innerHTML = `
     <div class="profile-head"><div class="avatar">${esc((p.name || "?").slice(0, 1).toUpperCase())}</div>
-      <div><h3>${esc(p.name || "Tu perfil")}</h3><div class="sub">${plural(m.cards, "carta", "cartas")} · ${euro(m.value)} · ${esc(m.binder)}</div></div></div>
+      <div><h3>${esc(p.name || "Tu perfil")}</h3><div class="sub"><span>${plural(m.cards, "carta", "cartas")}</span> · <span>${euro(m.value)}</span> · <span>${esc(m.binder)}</span></div></div></div>
     <h2>Tu cuenta</h2>
     ${Cloud.user
       ? `<div class="hint">Conectado como ${esc(Cloud.user)}. Tus cartas, carpetas y mazos se guardan solos en la nube: entra con tu nombre y contraseña en otro móvil o en la web.</div>

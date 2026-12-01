@@ -1,5 +1,15 @@
-# Cloudflare Pages: que el navegador pregunte siempre por estos (los datos nuevos y la app nueva salen al momento)
+# Cloudflare Pages
+# Que el navegador pregunte siempre por estos (los datos nuevos y la app nueva salen al momento)
 /version.json
   Cache-Control: no-store
 /sw.js
   Cache-Control: no-cache
+# Cosas que casi no cambian: el navegador las guarda una semana sin volver a preguntar
+/fonts/*
+  Cache-Control: public, max-age=604800
+/icons/*
+  Cache-Control: public, max-age=604800
+/mana/*
+  Cache-Control: public, max-age=604800
+/print-assets/*
+  Cache-Control: public, max-age=86400

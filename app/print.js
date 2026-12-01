@@ -13,7 +13,9 @@ const Print = (() => {
   const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
   let list = load("printList", []);  // [{ name, n, img, pid }]; img: URL de Scryfall o "custom:<clave>"
   const customs = load("printCustom", {});  // imágenes subidas (data URL)
-  const opt = { paper: "a4", lines: "full", weight: "thick", bleed: 0, back: "none", ...load("printOpt", {}) };
+  const opt = { paper: "a4", lines: "full", weight: "thick", bleed: 1, back: "none", ...load("printOpt", {}) };
+  // Sangrado de los dorsos y líneas de corte detrás (nuevos): delante un poco de sangrado ayuda a cortar mejor
+  if (opt.bleedBack == null) { opt.bleedBack = 2; opt.backLines = "1"; if (!opt.bleed) opt.bleed = 1; }
   let backCustom = load("printBack", "");  // dorso subido (data URL)
   // Dorso propio de la app (no el oficial de Magic: con ese, un proxy no se distingue de una carta de verdad)
   let appBackUrl = "";
@@ -98,12 +100,16 @@ const Print = (() => {
             `<button data-bk="${k}" class="${opt.back === k ? "on" : ""}">${src ? `<img loading="lazy" src="${esc(src)}" alt="">` : `<span class="pr-noback">${k === "custom" ? ico("image") : "—"}</span>`}<span>${esc(n)}</span></button>`).join("")}</div>
           ${opt.back !== "none" ? `${opt.back === "custom" ? `<label class="btn" for="pr-backup">${ico("image")}${backCustom ? "Cambiar mi dorso" : "Subir mi dorso"}</label><input type="file" id="pr-backup" accept="image/*" hidden>` : ""}
           <div class="sub">Detrás de cada hoja va otra con los dorsos, colocados para imprimir a doble cara girando por el borde largo. Haz primero una hoja de prueba: algunas impresoras mueven un poco la cara de atrás.</div>` : ""}</div>
-        <details class="guide"><summary>Más opciones</summary><div class="field"><label>Sangrado</label>${seg("bleed", [[0, "Sin"], [1, "1 mm"], [2, "2 mm"]])}
-          <div class="sub">Imagen de más alrededor de cada carta (los bordes se alargan), por si el corte se desvía. Casi nunca hace falta.</div></div></details>
+        <div class="field"><label>Sangrado delante</label>${seg("bleed", BLEEDS)}
+          <div class="sub">Un poco de imagen de más alrededor de cada carta (su borde se alarga hacia fuera): si el corte se desvía un poco, no sale blanco. Con 1 mm se corta mejor.</div></div>
+        ${opt.back !== "none" ? `<div class="field"><label>Sangrado detrás</label>${seg("bleedBack", BLEEDS)}
+          <div class="sub">Lo mismo en los dorsos. Las impresoras casi siempre mueven un poco la cara de atrás: con 2 mm el dorso queda bien cortado aunque se mueva.</div></div>
+        <div class="field"><label>Líneas de corte detrás</label>${seg("backLines", [["1", "Sí"], ["0", "No"]])}
+          <div class="sub">Las mismas líneas también en la hoja de los dorsos, para cortar por el lado que prefieras.</div></div>` : ""}
         <button class="btn block primary" id="pr-go" ${n ? "" : "disabled"} style="margin-top:12px">${ico("eye")}Ver cómo queda (${plural(n, "carta", "cartas")}, ${plural(pages, "hoja", "hojas")})</button>`
       : `<div class="empty"><strong>Aún no hay cartas para imprimir</strong>Pega una lista, busca cartas o, en Mazos, abre uno y pulsa «Imprimir».</div>`}`;
     v.querySelectorAll("[data-o]").forEach((s) => s.querySelectorAll("button").forEach((b) => (b.onclick = () => {
-      opt[s.dataset.o] = s.dataset.o === "bleed" ? +b.dataset.v : b.dataset.v; persist(); view();
+      opt[s.dataset.o] = /^bleed/.test(s.dataset.o) ? +b.dataset.v : b.dataset.v; persist(); view();
     })));
     v.querySelectorAll("[data-bk]").forEach((b) => (b.onclick = () => { opt.back = b.dataset.bk; persist(); view(); }));
     $("#pr-backup", v)?.addEventListener("change", async (e) => {
@@ -314,7 +320,7 @@ const Print = (() => {
 
   /** Dónde va cada carta y cada línea de corte, en mm desde arriba a la izquierda (lo usan la vista previa y el PDF). */
   function layout(n) {
-    const [PW, PH] = PAPERS[opt.paper], b = opt.bleed, cw = CW + 2 * b, ch = CH + 2 * b, x0 = (PW - 3 * cw) / 2, y0 = (PH - 3 * ch) / 2;
+    const [PW, PH] = PAPERS[opt.paper], b = bleedMax(), cw = CW + 2 * b, ch = CH + 2 * b, x0 = (PW - 3 * cw) / 2, y0 = (PH - 3 * ch) / 2;
     const pages = [];
     for (let p = 0; p < n; p += 9) {
       const k = Math.min(9, n - p), rows = Math.ceil(k / 3), cols = Math.min(3, k), cells = [], lines = [];
@@ -330,6 +336,12 @@ const Print = (() => {
     return { PW, PH, pages };
   }
 
+  const BLEEDS = [[0, "Sin"], [0.5, "0,5 mm"], [1, "1 mm"], [2, "2 mm"]];
+  const bleedBackOf = () => (opt.back === "none" ? 0 : +opt.bleedBack || 0);
+  const bleedMax = () => Math.max(+opt.bleed || 0, bleedBackOf());
+  // La carta (con su sangrado) dentro de su casilla: centrada
+  const inset = ([x, y, w, h], bl) => { const d = bleedMax() - bl; return [x + d, y + d, w - 2 * d, h - 2 * d]; };
+
   async function preview() {
     const srcs = list.flatMap((x) => Array(x.n).fill(srcOf(x))).filter(Boolean);
     if (srcs.length < total()) return toast("Hay cartas sin imagen: tócalas y elige un arte");
@@ -338,38 +350,28 @@ const Print = (() => {
     if (opt.back === "custom" && !back) { closeSheet(); return toast("Sube primero tu dorso (o elige otro)"); }
     try {
       for (const [i, s] of uniq.entries()) { $("#pv-msg", body).textContent = t(`Preparando las imágenes: ${i + 1} de ${uniq.length}`); imgs.set(s, await cardJpeg(s, opt.bleed)); }
-      if (back) imgs.set("back", await cardJpeg(back, opt.bleed));
+      if (back) imgs.set("back", await cardJpeg(back, bleedBackOf()));
     } catch (e) { $("#pv-msg", body).textContent = e.message; return; }
     const mirror = (cells) => cells.map(([x, y, w, h]) => [L.PW - x - w, y, w, h]);  // doble cara (borde largo): las columnas se invierten
-    // Detrás: cada dorso a tamaño exacto de carta (el dibujo grande dentro de su borde negro, como una carta de Magic) y,
-    // hacia fuera, 3 mm más del color de ese borde: si la impresora mueve un poco la cara de atrás, se ve borde y no blanco.
-    const PAD = 3;
-    const backDraws = (cells) => {
-      const m = mirror(cells), near = (a, b) => Math.abs(a - b) < 0.05;
-      return m.map(([x, y, w, h]) => {
-        const has = (dx, dy) => m.some(([x2, y2]) => near(x2, x + dx * w) && near(y2, y + dy * h));
-        const l = has(-1, 0) ? 0 : PAD, r = has(1, 0) ? 0 : PAD, t = has(0, -1) ? 0 : PAD, b = has(0, 1) ? 0 : PAD;
-        return { img: [x, y, w, h], clip: [x - l, y - t, w + l + r, h + t + b] };
-      });
-    };
+    // Detrás: cada dorso en su casilla (en espejo) con su propio sangrado, sin pegarse al de al lado:
+    // si la impresora mueve un poco la cara de atrás, cada carta sigue teniendo su borde y no el de la vecina.
+    const backDraws = (cells) => mirror(cells).map((c) => inset(c, bleedBackOf()));
+    const backLines = (lines) => (opt.backLines === "0" ? [] : lines.map(([ax, ay, bx, by]) => [L.PW - ax, ay, L.PW - bx, by]));
     const L = layout(srcs.length), S = 3, lw = WEIGHTS[opt.weight][0];  // vista previa: 3 px por mm
     const pageImgs = [];
     for (const pg of L.pages) {
       const c = document.createElement("canvas"), g = c.getContext("2d");
       c.width = L.PW * S; c.height = L.PH * S;
       g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
-      for (const [k, [x, y, w, h]] of pg.cells.entries()) g.drawImage(await loadImg(imgs.get(srcs[pg.from + k]).url), x * S, y * S, w * S, h * S);
+      for (const [k, cell] of pg.cells.entries()) { const [x, y, w, h] = inset(cell, +opt.bleed || 0); g.drawImage(await loadImg(imgs.get(srcs[pg.from + k]).url), x * S, y * S, w * S, h * S); }
       g.strokeStyle = "#000"; g.lineWidth = Math.max(1, lw * S);
       for (const [ax, ay, bx, by] of pg.lines) { g.beginPath(); g.moveTo(ax * S, ay * S); g.lineTo(bx * S, by * S); g.stroke(); }
       pageImgs.push([c.toDataURL("image/jpeg", 0.8), `Hoja ${pageImgs.filter((p) => !p[2]).length + 1}`, false]);
       if (back) {
         g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
         const bim = await loadImg(imgs.get("back").url);
-        g.fillStyle = `rgb(${imgs.get("back").edge.join(",")})`;
-        for (const { img: [x, y, w, h], clip: [cx, cy, cw, ch] } of backDraws(pg.cells)) {
-          g.fillRect(cx * S, cy * S, cw * S, ch * S);
-          g.drawImage(bim, x * S, y * S, w * S, h * S);
-        }
+        for (const [x, y, w, h] of backDraws(pg.cells)) g.drawImage(bim, x * S, y * S, w * S, h * S);
+        for (const [ax, ay, bx, by] of backLines(pg.lines)) { g.beginPath(); g.moveTo(ax * S, ay * S); g.lineTo(bx * S, by * S); g.stroke(); }
         pageImgs.push([c.toDataURL("image/jpeg", 0.8), `${pageImgs[pageImgs.length - 1][1]} (detrás)`, true]);
       }
     }
@@ -382,15 +384,16 @@ const Print = (() => {
       const images = [...uniq.map((s) => imgs.get(s)), ...(back ? [imgs.get("back")] : [])], f = (n) => (n * PT).toFixed(2), lwPt = (lw * PT).toFixed(2);
       const pages = L.pages.map((pg) => {
         let s = "";
-        pg.cells.forEach(([x, y, w, h], k) => { s += `q ${f(w)} 0 0 ${f(h)} ${f(x)} ${f(L.PH - y - h)} cm /Im${uniq.indexOf(srcs[pg.from + k])} Do Q\n`; });
+        pg.cells.forEach((cell, k) => { const [x, y, w, h] = inset(cell, +opt.bleed || 0); s += `q ${f(w)} 0 0 ${f(h)} ${f(x)} ${f(L.PH - y - h)} cm /Im${uniq.indexOf(srcs[pg.from + k])} Do Q\n`; });
         s += `0 0 0 RG ${lwPt} w 0 J\n`;  // negro puro
         for (const [ax, ay, bx, by] of pg.lines) s += `${f(ax)} ${f(L.PH - ay)} m ${f(bx)} ${f(L.PH - by)} l S\n`;
         const front = { content: s, used: [...new Set(pg.cells.map((_, k) => uniq.indexOf(srcs[pg.from + k])))] };
         if (!back) return [front];
         const bi = uniq.length;
-        const ec = imgs.get("back").edge.map((v) => (v / 255).toFixed(3)).join(" ");
-        return [front, { content: backDraws(pg.cells).map(({ img: [x, y, w, h], clip: [cx, cy, cw, ch] }) =>
-          `${ec} rg ${f(cx)} ${f(L.PH - cy - ch)} ${f(cw)} ${f(ch)} re f q ${f(w)} 0 0 ${f(h)} ${f(x)} ${f(L.PH - y - h)} cm /Im${bi} Do Q\n`).join(""), used: [bi] }];
+        let bs = backDraws(pg.cells).map(([x, y, w, h]) => `q ${f(w)} 0 0 ${f(h)} ${f(x)} ${f(L.PH - y - h)} cm /Im${bi} Do Q\n`).join("");
+        const bl = backLines(pg.lines);
+        if (bl.length) { bs += `0 0 0 RG ${lwPt} w 0 J\n`; for (const [ax, ay, bx, by] of bl) bs += `${f(ax)} ${f(L.PH - ay)} m ${f(bx)} ${f(L.PH - by)} l S\n`; }
+        return [front, { content: bs, used: [bi] }];
       }).flat();
       const title = String(opt.title || "").replace(/[^\p{L}\p{N} _-]+/gu, "").trim(), name = title ? `${title} - proxies.pdf` : "proxies.pdf";
       const where = await savePdf(name, buildPdf(L.PW * PT, L.PH * PT, images, pages));

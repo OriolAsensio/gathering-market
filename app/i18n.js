@@ -15,6 +15,14 @@ const LANG = (() => {
 
 const EXACT = [
   // Añadidos 2026-11-25: orden de cartas y textos que faltaban
+  ["Máximo", "Highest", "Màxim"], ["Mínimo", "Lowest", "Mínim"],
+  ["Sangrado delante", "Front bleed", "Sagnat davant"],
+  ["Sangrado detrás", "Back bleed", "Sagnat darrere"],
+  ["Líneas de corte detrás", "Cut lines on the back", "Línies de tall darrere"],
+  ["0,5 mm", "0.5 mm", "0,5 mm"],
+  ["Un poco de imagen de más alrededor de cada carta (su borde se alarga hacia fuera): si el corte se desvía un poco, no sale blanco. Con 1 mm se corta mejor.", "A little extra image around each card (its border is stretched outwards): if the cut drifts a bit, no white shows. 1 mm cuts better.", "Una mica d'imatge de més al voltant de cada carta (la seva vora s'allarga cap enfora): si el tall es desvia una mica, no surt blanc. Amb 1 mm es talla millor."],
+  ["Lo mismo en los dorsos. Las impresoras casi siempre mueven un poco la cara de atrás: con 2 mm el dorso queda bien cortado aunque se mueva.", "The same on the backs. Printers almost always shift the back side a little: with 2 mm the back is cut well even if it moves.", "El mateix als dorsos. Les impressores gairebé sempre mouen una mica la cara de darrere: amb 2 mm el dors queda ben tallat encara que es mogui."],
+  ["Las mismas líneas también en la hoja de los dorsos, para cortar por el lado que prefieras.", "The same lines on the backs sheet too, so you can cut from whichever side you prefer.", "Les mateixes línies també al full dels dorsos, per tallar pel costat que prefereixis."],
   ["Únete a Gather in One, el mejor gestor de tu colección de Magic que existe: te crea mazos con tus cartas, te imprime proxies (y puedes subir los tuyos), te da los precios de mercado de Cardmarket, el meta y los torneos de cada formato, un contador de vidas y mucho más.", "Join Gather in One, the best Magic collection manager out there: it builds decks from your cards, prints proxies (and you can upload your own), gives you Cardmarket market prices, the meta and tournaments of every format, a life counter and much more.", "Uneix-te a Gather in One, el millor gestor de la teva col·lecció de Magic que existeix: et crea baralles amb les teves cartes, t'imprimeix proxies (i pots pujar els teus), et dona els preus de mercat de Cardmarket, el meta i els tornejos de cada format, un comptador de vides i molt més."],
   ["Privacidad", "Privacy", "Privadesa"],
   ["Borrar mi cuenta", "Delete my account", "Esborrar el meu compte"],
@@ -1425,12 +1433,15 @@ const RULES = [
   [/^(.+) frente a la lista base$/, "$1 vs. the base list", "$1 davant de la llista base"],
   [/^Comparada con «(.+)» \((.+)\)\. En verde, lo que esta lista lleva de más; en rojo, lo que lleva de menos\.$/, "Compared with «$1» ($2). In green, what this list has extra; in red, what it has less of.", "Comparada amb «$1» ($2). En verd, el que aquesta llista porta de més; en vermell, el que porta de menys."],
   [/^Esta lista: (\d+) · Base: (\d+)$/, "This list: $1 · Base: $2", "Aquesta llista: $1 · Base: $2"],
-  [/^En (\d+) mazos? \(([\d.,]+) % del meta\) · ([\d,]+) copias de media$/, "In $1 deck(s) ($2 % of the meta) · $3 copies on average", "En $1 baralles ($2 % del meta) · $3 còpies de mitjana"],
+  [/^En (\d+) (mazos?) \(([\d.,]+) % del meta\) · ([\d,]+) (copias?) de media$/,
+    (m) => `In ${m[1]} deck${m[1] === "1" ? "" : "s"} (${m[3].replace(",", ".")} % of the meta) · ${m[4].replace(",", ".")} ${m[5] === "copia" ? "copy" : "copies"} on average`,
+    (m) => `En ${m[1]} ${m[1] === "1" ? "baralla" : "baralles"} (${m[3]} % del meta) · ${m[4]} ${m[5] === "copia" ? "còpia" : "còpies"} de mitjana`],
   [/^No encuentro nada con «(.+)»\.$/, "I can't find anything for «$1».", "No trobo res amb «$1»."],
   [/^(.+): gana (.+) \((.+)\)$/, "$1: $2 wins ($3)", "$1: guanya $2 ($3)"],
   [/^(\d+) cartas? añadidas? a tu colección$/, "$1 cards added to your collection", "$1 cartes afegides a la teva col·lecció"],
   [/^Primera visita: descargando todas las cartas \((.+)\)\. Solo pasa una vez; luego abre al momento, también sin internet\.$/, "First visit: downloading every card ($1). This only happens once; after that it opens instantly, even offline.", "Primera visita: descarregant totes les cartes ($1). Només passa un cop; després s'obre a l'instant, també sense internet."],
   [/^Descargando el códice de cartas… (.+)$/, "Downloading the card codex… $1", "Descarregant el còdex de cartes… $1"],
+  [/^(\d+) jugadores$/, "$1 players", "$1 jugadors"],
 ];
 
 const COL = { en: 1, ca: 2 };
