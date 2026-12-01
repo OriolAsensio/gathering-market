@@ -99,3 +99,15 @@ jobs:
       - id: deploy_retry
         if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v5
+
+      # Copia de la web en Cloudflare Pages (gather-in-one.pages.dev). GitHub Pages sigue igual: el APK y los enlaces de siempre no cambian.
+      # Solo se hace si están los secretos CLOUDFLARE_API_TOKEN y CLOUDFLARE_ACCOUNT_ID (Settings > Secrets and variables > Actions).
+      - name: Publicar también en Cloudflare
+        continue-on-error: true   # si Cloudflare falla, la web de GitHub ya está publicada
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "Sin secretos de Cloudflare: no se publica allí."; exit 0; fi
+          npx --yes wrangler@3 pages project create gather-in-one --production-branch main 2>/dev/null || true
+          npx --yes wrangler@3 pages deploy site --project-name gather-in-one --branch main --commit-dirty=true
