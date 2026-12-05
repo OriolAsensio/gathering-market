@@ -7,7 +7,7 @@ const euro = (v) => (v == null ? "—" : v.toLocaleString("es-ES", { style: "cur
 const pct = (v) => `${v > 0 ? "+" : ""}${v.toLocaleString("es-ES", { maximumFractionDigits: 1 })}%`;
 // Iconos propios (app/icons/*.png, pintados con el color del tema).
 // Iconos: los de línea del sprite de index.html (SVG) o las máscaras PNG de Flaticon (app/icons). Nada de emojis.
-const SVG_ICONS = new Set(["crest", "camera", "cards", "tome", "swords", "scales", "horn", "heart", "clock", "file", "list", "select", "check", "close", "trash", "hammer", "scroll", "cart", "palette", "dice", "image", "link", "edit", "mask", "mug", "scale", "target", "globe", "sparkle", "bolt", "warn", "book", "save", "crown", "search", "calendar", "medal", "cloud", "bell", "lock", "eye", "export", "refresh", "skull", "sword", "gear", "reset", "shuffle", "sound", "mute", "coin", "cam", "torch", "fire", "undo", "plus2", "chart", "sun", "moon", "print", "back"]);
+const SVG_ICONS = new Set(["crest", "bug", "tools", "land", "camera", "cards", "tome", "swords", "scales", "horn", "heart", "clock", "file", "list", "select", "check", "close", "trash", "hammer", "scroll", "cart", "palette", "dice", "image", "link", "edit", "mask", "mug", "scale", "target", "globe", "sparkle", "bolt", "warn", "book", "save", "crown", "search", "calendar", "medal", "cloud", "bell", "lock", "eye", "export", "refresh", "skull", "sword", "gear", "reset", "shuffle", "sound", "mute", "coin", "cam", "torch", "fire", "undo", "plus2", "chart", "sun", "moon", "print", "back"]);
 const ico = (name) => (SVG_ICONS.has(name) ? `<svg class="ico svg" aria-hidden="true"><use href="#i-${name}"/></svg>` : `<i class="ico ico-${name}" aria-hidden="true"></i>`);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 // Todos los precios son de Cardmarket (en euros), vía Scryfall.
@@ -511,7 +511,7 @@ function render() {
   const tab = (location.hash || "#collection").slice(1);
   document.body.classList.toggle("immersive", tab === "life");  // sin la cabecera del valor de tus cartas
   if (tab !== "life") store("lastTab", tab);
-  if (tab !== "life") document.querySelector(".lf-table")?.remove();  // al salir (botón atrás de Android): fuera la mesa
+  if (tab !== "life" && document.querySelector(".lf-table")) Life.leave();  // al salir (botón atrás de Android): fuera la mesa y la pantalla ya se puede apagar
   document.querySelectorAll(".tabs a").forEach((a) => a.classList.toggle("on", a.dataset.tab === tab));
   $("#col-bar")?.remove();
   // «A la venta» y «Vendidas» solo se miran en Cartas: el resto (inicio, mazos, avisos…) siempre usa tu colección
@@ -3162,7 +3162,7 @@ function privacySheet() {
 document.addEventListener("click", (e) => { if (e.target.closest?.(".privacy-link")) { e.preventDefault(); privacySheet(); } });
 
 function accountWelcome() {
-  if (!Cloud.ready || Cloud.user || store("accountAsked")) return;
+  if (!Cloud.ready || Cloud.user || store("accountAsked") || location.hash === "#life") return;  // en plena partida, no
   const body = openSheet(`<h3>Tu cuenta</h3>${accountForm()}<button class="btn block" id="acc-later" style="margin-top:10px">Ahora no</button>`);
   bindAccountForm(body, closeSheet);
   $("#acc-later", body).onclick = () => { store("accountAsked", "1"); closeSheet(); };

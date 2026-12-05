@@ -15,6 +15,16 @@ const LANG = (() => {
 
 const EXACT = [
   // Añadidos 2026-11-25: orden de cartas y textos que faltaban
+  ["Girar los menús hacia el otro lado", "Turn the menus to the other side", "Girar els menús cap a l'altre costat"],
+  ["Daño de comandante", "Commander damage", "Dany de comandant"],
+  ["Insectos 1/1", "1/1 Insects", "Insectes 1/1"],
+  ["Empezar de nuevo", "Start over", "Tornar a començar"],
+  ["Quitar el contador", "Remove the counter", "Treure el comptador"],
+  ["Elige quién lo tiene: le sale un bicho en su asiento. Tócalo cuando entre una tierra (con 6 o más, se duplican); mantenlo para ajustar el número, las tierras o quitarlo.", "Choose who has it: a bug appears on their seat. Tap it when a land enters (with 6 or more, they double); hold it to adjust the number, the lands or remove it.", "Tria qui el té: li surt un insecte al seu seient. Toca'l quan entri una terra (amb 6 o més, es dupliquen); mantén-lo per ajustar el nombre, les terres o treure'l."],
+  ["Toca el bicho en tu asiento cada vez que entre una tierra: con 6 tierras o más, cada Scute Swarm crea una copia (se duplican); con menos, cada uno crea un Insecto 1/1.", "Tap the bug on your seat every time a land enters: with 6 or more lands, each Scute Swarm creates a copy (they double); with fewer, each one creates a 1/1 Insect.", "Toca l'insecte del teu seient cada cop que entri una terra: amb 6 terres o més, cada Scute Swarm crea una còpia (es dupliquen); amb menys, cadascun crea un Insecte 1/1."],
+  ["Scute Swarm: toca cuando entre una tierra; mantén para ajustar", "Scute Swarm: tap when a land enters; hold to adjust", "Scute Swarm: toca quan entri una terra; mantén per ajustar"],
+  ["Artes de Gather in One", "Gather in One arts", "Arts de Gather in One"],
+  ["Esta carta aún no tiene un arte de Gather in One. Elige otro idioma para ver sus ediciones.", "This card doesn't have a Gather in One art yet. Choose another language to see its printings.", "Aquesta carta encara no té cap art de Gather in One. Tria un altre idioma per veure'n les edicions."],
   ["Máximo", "Highest", "Màxim"], ["Mínimo", "Lowest", "Mínim"],
   ["Sangrado delante", "Front bleed", "Sagnat davant"],
   ["Sangrado detrás", "Back bleed", "Sagnat darrere"],
@@ -1442,6 +1452,8 @@ const RULES = [
   [/^Primera visita: descargando todas las cartas \((.+)\)\. Solo pasa una vez; luego abre al momento, también sin internet\.$/, "First visit: downloading every card ($1). This only happens once; after that it opens instantly, even offline.", "Primera visita: descarregant totes les cartes ($1). Només passa un cop; després s'obre a l'instant, també sense internet."],
   [/^Descargando el códice de cartas… (.+)$/, "Downloading the card codex… $1", "Descarregant el còdex de cartes… $1"],
   [/^(\d+) jugadores$/, "$1 players", "$1 jugadors"],
+  [/^Scute Swarm de (.+)$/, "$1's Scute Swarm", "Scute Swarm de $1"],
+  [/^Daño de comandante de (.+)$/, "Commander damage from $1", "Dany de comandant de $1"],
 ];
 
 const COL = { en: 1, ca: 2 };

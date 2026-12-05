@@ -56,13 +56,27 @@ const Print = (() => {
   const hiRes = (url) => (/^https:\/\/cards\.scryfall\.io\/(normal|large)\//.test(url) ? url.replace(/\/(normal|large)\//, "/png/").replace(/\.jpg(\?|$)/, ".png$1") : url);
   const total = () => list.reduce((s, x) => s + x.n, 0);
 
+  // Ediciones con otro nombre (Secret Lair de Hatsune Miku, Godzilla, Street Fighter…): Scryfall las encuentra por ese nombre
+  const norm = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const altLabel = (c) => c.flavor_name || c.card_faces?.[0]?.flavor_name || c.printed_name || "";
+  function addPrint(c, n = 1) {
+    const img = imgOf(c), ex = list.find((x) => x.name === c.name && x.img === img && !x.token);
+    if (ex) ex.n += n; else list.push({ name: c.name, n, img, pid: c.id });
+    persist();
+  }
+  async function scryNamed(name) {
+    const r = await fetch(`https://api.scryfall.com/cards/named?exact=${encodeURIComponent(name)}`);
+    return r.ok ? r.json() : null;
+  }
+
   async function addCards(rows) {  // rows: [[nombre, copias]]
     for (const [name, n] of rows) {
       const ex = list.find((x) => x.name === name && !x.token);
       if (ex) { ex.n += n; continue; }
       const ps = await api(`/api/printings?name=${encodeURIComponent(name)}`).catch(() => []);
       const id = ps.length ? defaultPrint({ printings: ps }) : null, p = ps.find((x) => x.id === id);
-      list.push({ name, n, img: p?.image || "", pid: id });
+      // Si la app tiene un arte propio de esa carta, sale ese por defecto
+      list.push({ name, n, img: WEB_ARTS[name]?.[0]?.img || p?.image || "", pid: WEB_ARTS[name] ? null : id });
     }
     persist();
   }
@@ -136,9 +150,22 @@ const Print = (() => {
         const q = e.target.value.trim(), box = $("#pr-res", v);
         if (q.length < 2) { box.innerHTML = ""; return; }
         const res = (await api(`/api/search?q=${encodeURIComponent(q)}`)).slice(0, 6);
-        box.innerHTML = res.map((r) => `<button class="item" data-add="${esc(r.name)}"><img class="thumb" src="${esc(r.image || "")}" alt=""><div class="item-main"><div class="item-title">${esc(r.name)}</div></div><div class="item-side">${ico("plus")}</div></button>`).join("")
-          || `<div class="hint">No la encuentro.</div>`;
-        box.querySelectorAll("[data-add]").forEach((b) => (b.onclick = async () => { await addCards([[b.dataset.add, 1]]); toast(`${b.dataset.add} añadida`); view(); }));
+        const paint = (alts) => {
+          if (e.target.value.trim() !== q) return;
+          box.innerHTML = res.map((r) => `<button class="item" data-add="${esc(r.name)}"><img class="thumb" src="${esc(r.image || "")}" alt=""><div class="item-main"><div class="item-title">${esc(r.name)}</div></div><div class="item-side">${ico("plus")}</div></button>`).join("")
+            + alts.map((c, i) => `<button class="item" data-alt="${i}"><img class="thumb" src="${esc(imgOf(c))}" alt=""><div class="item-main"><div class="item-title">${esc(altLabel(c))}</div><div class="item-meta">${esc(c.name)} · ${esc(c.set.toUpperCase())} #${esc(c.collector_number)}</div></div><div class="item-side">${ico("plus")}</div></button>`).join("")
+            || `<div class="hint">No la encuentro.</div>`;
+          box.querySelectorAll("[data-add]").forEach((b) => (b.onclick = async () => { await addCards([[b.dataset.add, 1]]); toast(`${b.dataset.add} añadida`); view(); }));
+          box.querySelectorAll("[data-alt]").forEach((b) => (b.onclick = () => { const c = alts[+b.dataset.alt]; addPrint(c); toast(`${altLabel(c)} añadida`); view(); }));
+        };
+        paint([]);
+        if (q.length < 3) return;
+        try {
+          const r = await fetch(`https://api.scryfall.com/cards/search?unique=prints&include_extras=true&include_variations=true&q=${encodeURIComponent(q)}`);
+          const k = norm(q);
+          const alts = r.ok ? (await r.json()).data.filter((c) => imgOf(c) && norm(altLabel(c)).includes(k)).slice(0, 8) : [];
+          paint(alts);
+        } catch { /* sin internet: solo las de la app */ }
       }, 250);
     };
   }
@@ -153,6 +180,14 @@ const Print = (() => {
       const rows = new Map();
       for (const [name, q] of r.cards) rows.set(name, (rows.get(name) || 0) + q);
       await addCards([...rows]);
+      const still = [];
+      for (const line of r.unknown) {
+        const m = /^(?:(\d+)\s*x?\s+)?(.+?)\s*$/i.exec(line);
+        const c = m ? await scryNamed(m[2]).catch(() => null) : null;
+        if (c && imgOf(c)) { addPrint(c, +(m[1] || 1)); rows.set(c.name, (rows.get(c.name) || 0) + +(m[1] || 1)); } else still.push(line);
+        await new Promise((ok) => setTimeout(ok, 100));
+      }
+      r.unknown = still;
       if (r.unknown.length) { $("#pr-bad", body).innerHTML = `<div class="warn">No he reconocido:<br>${r.unknown.slice(0, 15).map(esc).join("<br>")}</div>`; view(); return; }
       closeSheet(); view(); toast(`${plural([...rows].reduce((s, [, q]) => s + q, 0), "carta añadida", "cartas añadidas")}`);
     };
@@ -210,7 +245,7 @@ const Print = (() => {
   // ---- Elegir el arte: ediciones de Scryfall filtradas por tipo de arte e idioma, o una imagen tuya
   const KINDS = [["", "Todas"], ["-is:borderless -is:full -is:showcase -is:extendedart", "Normales"], ["is:borderless", "Sin borde"], ["is:full", "Arte completo"],
     ["is:showcase", "Showcase"], ["is:extendedart", "Arte extendido"], ["(frame:1993 or frame:1997)", "Marco antiguo"]];
-  const LANGS = [["any", "Todos los idiomas"], ["en", "Inglés"], ["es", "Español"], ["fr", "Francés"], ["de", "Alemán"], ["it", "Italiano"], ["pt", "Portugués"], ["ja", "Japonés"], ["ko", "Coreano"], ["ru", "Ruso"], ["zhs", "Chino simpl."], ["zht", "Chino trad."]];
+  const LANGS = [["gio", "Artes de Gather in One"], ["any", "Todos los idiomas"], ["en", "Inglés"], ["es", "Español"], ["fr", "Francés"], ["de", "Alemán"], ["it", "Italiano"], ["pt", "Portugués"], ["ja", "Japonés"], ["ko", "Coreano"], ["ru", "Ruso"], ["zhs", "Chino simpl."], ["zht", "Chino trad."]];
   const artPick = { kind: "", lang: load("printLang", "en") };
   // Artes propios de Gather in One (solo en inglés): salen los primeros
   const WEB_ARTS = { "Sneaky Snacker": [{ id: "", img: "print-assets/sneaky-snacker-gio.jpg", label: "Arte de Gather in One" }] };
@@ -251,7 +286,11 @@ const Print = (() => {
       const box = $("#pr-arts", body);
       box.innerHTML = skeleton(2);
       let cards = [];
-      try {
+      const own = (WEB_ARTS[x.name] || []).map((a) => ({ ...a }));
+      if (artPick.lang === "gio") {
+        box.innerHTML = own.length ? "" : `<div class="hint">Esta carta aún no tiene un arte de Gather in One. Elige otro idioma para ver sus ediciones.</div>`;
+        cards = own;
+      } else try {
         const q = `!"${x.name}" ${x.token ? "t:token" : ""} ${artPick.kind} lang:${artPick.lang}`.trim();
         // Todas las ediciones: también promos, variantes y extras, y todas las páginas (las tierras básicas tienen cientos)
         let url = `https://api.scryfall.com/cards/search?unique=prints&order=released&include_extras=true&include_variations=true&q=${encodeURIComponent(q)}`;
@@ -260,14 +299,15 @@ const Print = (() => {
           if (!r.ok) break;
           const j = await r.json();
           cards.push(...j.data.filter((c) => imgOf(c) && c.layout !== "art_series" && c.name.split(" // ")[0] === x.name.split(" // ")[0])
-            .map((c) => ({ id: c.id, img: imgOf(c), label: `${c.set.toUpperCase()} #${c.collector_number}${artPick.lang === "any" ? ` · ${c.lang.toUpperCase()}` : ""}` })));
+            .map((c) => ({ id: c.id, img: imgOf(c), label: `${c.set.toUpperCase()} #${c.collector_number}${altLabel(c) ? ` · ${altLabel(c)}` : ""}${artPick.lang === "any" ? ` · ${c.lang.toUpperCase()}` : ""}` })));
           url = j.has_more && j.next_page;
           if (url) await new Promise((ok) => setTimeout(ok, 100));  // Scryfall pide ~10 peticiones por segundo como mucho
         }
       } catch {  // sin internet: las ediciones que conoce la app (en inglés)
         if (!artPick.kind && artPick.lang === "en") cards = (await api(`/api/printings?name=${encodeURIComponent(x.name)}`)).filter((p) => p.image).map((p) => ({ id: p.id, img: p.image, label: `${p.set.toUpperCase()} #${p.number}` }));
       }
-      if (artPick.lang === "en" && !artPick.kind) cards = [...(WEB_ARTS[x.name] || []), ...cards];
+      if (artPick.lang !== "gio") cards = [...own, ...cards];  // los artes propios, siempre los primeros
+      if (!cards.length && artPick.lang === "gio") return;
       box.innerHTML = cards.map((c) => `<button class="art ${x.img === c.img ? "on" : ""}" data-img="${esc(c.img)}" data-id="${esc(c.id)}"><img loading="lazy" src="${esc(c.img)}" alt=""><span>${esc(c.label)}</span></button>`).join("")
         || `<div class="hint">No hay ${artPick.kind ? "artes de ese tipo" : "imágenes"} de esta carta en ${esc(LANGS.find((l) => l[0] === artPick.lang)[1].toLowerCase())}.</div>`;
       // Tocar: se ve en grande arriba (para leer el texto y ver la calidad); «Usar este arte» lo elige

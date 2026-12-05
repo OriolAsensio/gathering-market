@@ -45,7 +45,7 @@ const Life = (() => {
   function newGame(keepSeats = true) {
     const s = settings(), ps = profiles(), old = game?.players || [];
     // monarch / initiative: índice del jugador que lo tiene (o null); day: "day" | "night" | null; turn: número de turno
-    game = { start: s.start, layout: s.layout, started: Date.now(), turn: 1, monarch: null, initiative: null, day: null, players: Array.from({ length: s.n }, (_, i) => {
+    game = { start: s.start, layout: s.layout, cmdOn: s.cmdOn ?? s.start >= 30, started: Date.now(), turn: 1, monarch: null, initiative: null, day: null, players: Array.from({ length: s.n }, (_, i) => {
       const prev = keepSeats ? old[i] : null, p = ps.find((x) => x.id === prev?.pid);
       return { pid: p?.id || null, name: p?.name || prev?.name || `Jugador ${i + 1}`, color: p?.color || prev?.color || COLORS[i % COLORS.length], img: p?.img || prev?.img || null,
         life: s.start, poison: 0, energy: 0, exp: 0, rad: 0, cmd: {}, delta: 0 };
@@ -56,13 +56,15 @@ const Life = (() => {
   // ---- al entrar en la pestaña
   function view() {
     $("#view").innerHTML = `<div class="lf-splash">${ico("heart")}</div>`;
-    if (!game) { newGame(); return table(); }
+    // La mesa siempre, y la pregunta encima: así nunca se queda la pantalla vacía (antes, si se abría otra ventana encima, pasaba)
+    const had = !!game;
+    if (!game) newGame();
+    table();
+    if (!had) return;
     const body = openSheet(`<div class="lf-ask"><div class="lf-ask-ico">${ico("heart")}</div><h3>¿Iniciar una nueva partida?</h3>
       <div class="sub">${game.players.length} jugadores · ${game.start} vidas</div>
       <div class="row-btns"><button class="btn" id="lf-no">No, seguir la de antes</button><button class="btn primary" id="lf-yes">Sí, nueva partida</button></div></div>`);
-    // Cerrar la pregunta sin contestar (X, tocar fuera, atrás) = seguir la partida de antes (antes se quedaba la pantalla vacía)
-    closeSheet.after = () => { if (location.hash === "#life" && !document.querySelector(".lf-table")) table(); };
-    $("#lf-yes", body).onclick = () => { closeSheet.after = null; closeSheet(); newGame(); table(); sfx.pick(); };
+    $("#lf-yes", body).onclick = () => { closeSheet(); newGame(); paint(); sfx.pick(); };
     $("#lf-no", body).onclick = () => { closeSheet(); };
   }
 
@@ -80,14 +82,23 @@ const Life = (() => {
       return (odd ? i - 1 : i) % 2 === 0 ? 90 : 270;
     });
   }
+  function awake(on) {
+    const K = window.Capacitor?.isNativePlatform?.() && window.Capacitor.Plugins?.KeepAwake;
+    if (K) { (on ? K.keepAwake() : K.allowSleep()).catch(() => {}); return; }
+    if (on) { if (!wake || wake.released) navigator.wakeLock?.request("screen").then((w) => (wake = w)).catch(() => {}); }
+    else { wake?.release?.().catch(() => {}); wake = null; }
+  }
+  document.addEventListener("visibilitychange", () => { if (el?.isConnected && document.visibilityState === "visible") awake(true); });
   function table() {
     document.querySelector(".lf-table")?.remove();
     el = document.createElement("div");
     document.body.appendChild(el);
-    navigator.wakeLock?.request("screen").then((w) => (wake = w)).catch(() => {});
+    awake(true);
     paint();
     addEventListener("resize", fit);
   }
+  /** Al salir de Vidas (barra de abajo o atrás del móvil): fuera la mesa y la pantalla ya se puede apagar. */
+  function leave() { el?.remove(); el = null; awake(false); }
   function fit() {  // los asientos de lado: el contenido gira 90° y se ajusta al hueco
     el?.querySelectorAll(".lf-seat").forEach((seat) => {
       const inner = seat.firstElementChild, r = +seat.dataset.rot, side = r === 90 || r === 270;
@@ -98,7 +109,7 @@ const Life = (() => {
   }
   function paint() {
     const n = game.players.length, rot = rotations(n, game.layout), odd = n % 2 === 1 && n > 2;
-    el.className = `lf-table n${n} ${game.layout} ${odd ? "odd" : ""}`;
+    el.className = `lf-table n${n} ${game.layout} ${odd ? "odd" : ""} ${game.flip ? "flip" : ""}`;
     el.innerHTML = `${game.players.map((pl, i) => {
       const dead = pl.life <= 0 || pl.poison >= 10 || Object.values(pl.cmd).some((v) => v >= 21);
       const bg = pl.img ? `background-image:linear-gradient(rgba(0,0,0,.25),rgba(0,0,0,.45)),url('${pl.img}')` : "";
@@ -111,20 +122,23 @@ const Life = (() => {
           <button class="lf-name" data-who="${i}">${esc(pl.name)}</button>
           <div class="lf-life" id="lf-life-${i}">${pl.life}</div>
           <div class="lf-delta ${pl.delta > 0 ? "up" : "down"}" id="lf-delta-${i}" ${pl.delta ? "" : "hidden"}>${pl.delta > 0 ? "+" : ""}${pl.delta}</div>
-          <div class="lf-extra">${chips(pl, i)}<button class="lf-ctr add" data-who="${i}" aria-label="Contadores">${ico("plus2")}</button></div>
+          <div class="lf-extra">${chips(pl, i)}${scuteChip(pl, i)}<button class="lf-ctr add" data-who="${i}" aria-label="Contadores">${ico("plus2")}</button></div>
+          ${game.cmdOn && n > 1 ? `<div class="lf-cmdrow">${game.players.map((o, j) => (j === i ? "" : `<button class="lf-cmdb ${(pl.cmd[j] || 0) >= 15 ? "hot" : ""}" data-ci="${i}" data-cj="${j}" style="--c:${o.color};${o.img ? `background-image:url('${o.img}')` : ""}" aria-label="Daño de comandante de ${esc(o.name)}"><b>${pl.cmd[j] || 0}</b></button>`)).join("")}</div>` : ""}
           ${dead ? `<div class="lf-skull">${ico("skull")}</div>` : ""}
           <div class="lf-flash"></div>
         </div></div>`;
     }).join("")}
     <div class="lf-bar">
       <button data-act="exit" aria-label="Salir">${ico("close")}</button><button data-act="set" aria-label="Ajustes">${ico("gear")}</button>
-      <button data-act="dice" aria-label="Dados">${ico("dice")}</button><button data-act="first" aria-label="Quién empieza">${ico("shuffle")}</button>
+      <button data-act="dice" aria-label="Dados">${ico("dice")}</button><button data-act="tools" aria-label="Herramientas">${ico("tools")}</button><button data-act="first" aria-label="Quién empieza">${ico("shuffle")}</button>
       <button data-act="tok" aria-label="Monarca, iniciativa, día y noche" class="${game.day || ""}">${ico(game.day === "night" ? "moon" : game.day === "day" ? "sun" : "crown")}</button>
-      <button data-act="turn" class="lf-turn" aria-label="Turno">T${game.turn || 1}</button><button data-act="reset" aria-label="Reiniciar">${ico("reset")}</button>
+      <button data-act="turn" class="lf-turn" aria-label="Turno">T${game.turn || 1}</button><button data-act="reset" aria-label="Reiniciar">${ico("reset")}</button><button data-act="flip" aria-label="Girar los menús hacia el otro lado">${ico("refresh")}</button>
     </div>
     <div class="lf-panel" id="lf-panel" hidden></div>`;
     el.querySelectorAll(".lf-tap").forEach(bindTap);
     el.querySelectorAll("[data-ck]").forEach(bindCounter);
+    el.querySelectorAll(".lf-cmdb").forEach(bindCmd);
+    el.querySelectorAll(".lf-scute").forEach(bindScute);
     el.querySelectorAll("[data-who]").forEach((b) => (b.onclick = () => seatSheet(+b.dataset.who)));
     el.querySelectorAll("[data-act]").forEach((b) => (b.onclick = () => act(b.dataset.act)));
     fit();
@@ -135,7 +149,7 @@ const Life = (() => {
   let openCtr = null, openTimer = null;  // "asiento:contador" abierto con − y +
   function chips(pl, i) {
     const list = [...CTRS.filter(([k]) => pl[k] || pl.pin?.[k]).map(([k, ic]) => ({ k, ic, v: pl[k] || 0, cls: k === "poison" && pl.poison >= 7 ? "hot" : "" })),
-      ...Object.keys(pl.cmd).filter((j) => pl.cmd[j] || pl.pin?.[`cmd${j}`]).map((j) => ({ k: `cmd${j}`, ic: "sword", v: pl.cmd[j] || 0, cls: "cmd", c: game.players[+j]?.color }))];
+      ...(game.cmdOn ? [] : Object.keys(pl.cmd).filter((j) => pl.cmd[j] || pl.pin?.[`cmd${j}`]).map((j) => ({ k: `cmd${j}`, ic: "sword", v: pl.cmd[j] || 0, cls: "cmd", c: game.players[+j]?.color })))];
     return list.map(({ k, ic, v, cls, c }) => (openCtr === `${i}:${k}`
       ? `<span class="lf-ctr open ${cls}" style="${c ? `--c:${c}` : ""}"><button data-ck="${k}" data-ci="${i}" data-cd="-1" aria-label="Quitar uno">−</button>${ico(ic)}<b>${v}</b><button data-ck="${k}" data-ci="${i}" data-cd="1" aria-label="Sumar uno">+</button></span>`
       : `<button class="lf-ctr ${cls}" style="${c ? `--c:${c}` : ""}" data-ck="${k}" data-ci="${i}">${ico(ic)}${v}</button>`)).join("");
@@ -157,6 +171,73 @@ const Life = (() => {
     b.onpointerup = (e) => { e.stopPropagation(); if (hold) { clearTimeout(hold); hold = null; bumpCounter(i, k, 1); paint(); } };
     b.onpointerleave = b.onpointercancel = () => { clearTimeout(hold); hold = null; };
     b.oncontextmenu = (e) => e.preventDefault();
+  }
+
+  // Daño de comandante (como LifeTap): el icono de cada rival en tu asiento. Tocar = +1 de ese comandante (y −1 vida); mantener = −1.
+  function bindCmd(b) {
+    const i = +b.dataset.ci, j = b.dataset.cj;
+    let hold = null;
+    b.onpointerdown = (e) => { e.stopPropagation(); hold = setTimeout(() => { hold = null; bumpCounter(i, `cmd${j}`, -1); buzz(25); paint(); }, 450); };
+    b.onpointerup = (e) => {
+      e.stopPropagation();
+      if (!hold) return;
+      clearTimeout(hold); hold = null;
+      const was = game.players[i].cmd[j] || 0;
+      bumpCounter(i, `cmd${j}`, 1);
+      if (was < 21 && was + 1 >= 21) { sfx.dead(); buzz([60, 40, 120]); }
+      paint();
+    };
+    b.onpointerleave = b.onpointercancel = () => { clearTimeout(hold); hold = null; };
+    b.oncontextmenu = (e) => e.preventDefault();
+  }
+
+  // ---- herramientas: Scute Swarm. Cada tierra que entra (landfall), cada Scute Swarm crea un Insecto 1/1 o, con 6 tierras
+  // o más, una copia de sí mismo: con 6+ tierras se duplican en cada tierra. Números enormes: BigInt (guardados como texto).
+  const bigTxt = (s) => {
+    const v = BigInt(s || 0);
+    if (v < 1000000000n) return Number(v).toLocaleString(document.documentElement.lang === "en" ? "en-GB" : "es-ES");
+    const t = v.toString();
+    return `${t[0]},${t.slice(1, 3)}×10<sup>${t.length - 1}</sup>`;
+  };
+  function scuteChip(pl, i) {
+    const s = pl.scute;
+    if (!s) return "";
+    return `<button class="lf-ctr lf-scute ${s.lands >= 6 ? "hot" : ""}" data-si="${i}" aria-label="Scute Swarm: toca cuando entre una tierra; mantén para ajustar">${ico("bug")}<b>${bigTxt(s.n)}</b>${BigInt(s.ins || 0) > 0n ? `<small>+${bigTxt(s.ins)} ${ico("bug")}1/1</small>` : ""}<small class="lf-lands">${s.lands}${ico("land")}</small></button>`;
+  }
+  function landfall(i) {
+    const s = game.players[i].scute, n = BigInt(s.n);
+    s.lands += 1;
+    if (s.lands >= 6) s.n = (n * 2n).toString();
+    else s.ins = (BigInt(s.ins || 0) + n).toString();
+    save("lifeGame", game); sfx.up(); buzz(12); paint();
+    const b = el.querySelector(`.lf-scute[data-si="${i}"]`); b?.classList.add("bump"); setTimeout(() => b?.classList.remove("bump"), 250);
+  }
+  function bindScute(b) {
+    const i = +b.dataset.si;
+    let hold = null;
+    b.onpointerdown = (e) => { e.stopPropagation(); hold = setTimeout(() => { hold = null; buzz(25); scuteSheet(i); }, 450); };
+    b.onpointerup = (e) => { e.stopPropagation(); if (hold) { clearTimeout(hold); hold = null; landfall(i); } };
+    b.onpointerleave = b.onpointercancel = () => { clearTimeout(hold); hold = null; };
+    b.oncontextmenu = (e) => e.preventDefault();
+  }
+  function scuteSheet(i) {
+    const pl = game.players[i], s = pl.scute;
+    const body = openSheet(`<h3>${ico("bug")}Scute Swarm de ${esc(pl.name)}</h3>
+      <div class="hint">Toca el bicho en tu asiento cada vez que entre una tierra: con 6 tierras o más, cada Scute Swarm crea una copia (se duplican); con menos, cada uno crea un Insecto 1/1.</div>
+      <div class="lf-counters">
+        <div class="lf-step"><span>${ico("bug")}Scute Swarm</span><button data-sk="n" data-d="-1">−</button><b>${bigTxt(s.n)}</b><button data-sk="n" data-d="1">+</button></div>
+        <div class="lf-step"><span>${ico("land")}Tierras</span><button data-sk="lands" data-d="-1">−</button><b>${s.lands}</b><button data-sk="lands" data-d="1">+</button></div>
+        <div class="lf-step"><span>${ico("bug")}Insectos 1/1</span><button data-sk="ins" data-d="-1">−</button><b>${bigTxt(s.ins)}</b><button data-sk="ins" data-d="1">+</button></div>
+      </div>
+      <div class="row-btns"><button class="btn" id="sc-reset">${ico("reset")}Empezar de nuevo</button><button class="btn" id="sc-off">${ico("close")}Quitar el contador</button></div>`);
+    body.querySelectorAll("[data-sk]").forEach((b) => (b.onclick = () => {
+      const k = b.dataset.sk, d = +b.dataset.d;
+      if (k === "lands") s.lands = Math.max(0, s.lands + d);
+      else { const v = BigInt(s[k] || 0) + BigInt(d); s[k] = (v < (k === "n" ? 1n : 0n) ? (k === "n" ? 1n : 0n) : v).toString(); }
+      save("lifeGame", game); paint(); scuteSheet(i);
+    }));
+    $("#sc-reset", body).onclick = () => { pl.scute = { n: "1", ins: "0", lands: s.lands }; save("lifeGame", game); paint(); scuteSheet(i); };
+    $("#sc-off", body).onclick = () => { delete pl.scute; save("lifeGame", game); paint(); closeSheet(); };
   }
 
   // Tocar: ±1. Mantener: ±10 y sigue sumando mientras no sueltes (como LifeTap).
@@ -232,7 +313,8 @@ const Life = (() => {
   // ---- la barra del centro
   function act(a) {
     const panel = $("#lf-panel", el);
-    if (a === "exit") { el.remove(); el = null; wake?.release?.().catch(() => {}); wake = null; location.hash = store("lastTab") || "collection"; return; }
+    if (a === "exit") { leave(); location.hash = store("lastTab") || "collection"; return; }
+    if (a === "flip") { game.flip = !game.flip; save("lifeGame", game); $("#lf-panel", el).hidden = true; el.classList.toggle("flip", game.flip); buzz(15); return; }
     if (a === "turn") { game.turn = (game.turn || 1) + 1; save("lifeGame", game); sfx.up(); buzz(15); paint(); return; }
     if (!panel.hidden && panel.dataset.k === a) { panel.hidden = true; return; }
     panel.dataset.k = a; panel.hidden = false;
@@ -241,6 +323,7 @@ const Life = (() => {
       panel.innerHTML = `<div class="lf-row"><span>Jugadores</span>${[2, 3, 4, 5, 6].map((n) => `<button data-n="${n}" class="${n === game.players.length ? "on" : ""}">${n}</button>`).join("")}</div>
         <div class="lf-row"><span>Vidas</span>${LIVES.map((l) => `<button data-l="${l}" class="${l === game.start ? "on" : ""}">${l}</button>`).join("")}<input type="number" id="lf-custom" min="1" max="999" placeholder="…" value="${LIVES.includes(game.start) ? "" : game.start}"></div>
         <div class="lf-row"><span>Mesa</span>${LAYOUTS.map(([k, n]) => `<button data-lay="${k}" class="${k === game.layout ? "on" : ""}">${n}</button>`).join("")}</div>
+        <div class="lf-row"><span>Daño de comandante</span><button data-cmd="1" class="${game.cmdOn ? "on" : ""}">Sí</button><button data-cmd="0" class="${game.cmdOn ? "" : "on"}">No</button></div>
         <div class="lf-row"><button data-shuffle="1">${ico("shuffle")}Sortear asientos</button><button data-sound="1">${store("sounds") === "0" ? `${ico("mute")}Sonido` : `${ico("sound")}Sonido`}</button></div>`;
       const apply = (patch) => { save("lifeSettings", { ...s, n: game.players.length, start: game.start, layout: game.layout, ...patch }); newGame(); paint(); act("set"); };
       panel.querySelectorAll("[data-n]").forEach((b) => (b.onclick = () => apply({ n: +b.dataset.n })));
@@ -248,8 +331,17 @@ const Life = (() => {
       $("#lf-custom", panel).onchange = (e) => { const v = Math.max(1, Math.min(999, +e.target.value || 20)); apply({ start: v }); };
       // volver a tocar la mesa elegida la quita (vuelve a enfrentados)
       panel.querySelectorAll("[data-lay]").forEach((b) => (b.onclick = () => { game.layout = b.dataset.lay === game.layout ? "face" : b.dataset.lay; save("lifeSettings", { ...s, layout: game.layout }); save("lifeGame", game); paint(); act("set"); }));
+      panel.querySelectorAll("[data-cmd]").forEach((b) => (b.onclick = () => { game.cmdOn = b.dataset.cmd === "1"; save("lifeSettings", { ...s, cmdOn: game.cmdOn }); save("lifeGame", game); paint(); act("set"); }));
       $("[data-shuffle]", panel).onclick = () => { for (let i = game.players.length - 1; i > 0; i--) { const j = rnd(i + 1); [game.players[i], game.players[j]] = [game.players[j], game.players[i]]; } game.monarch = game.initiative = null; save("lifeGame", game); sfx.dice(); paint(); };
       $("[data-sound]", panel).onclick = () => { store("sounds", store("sounds") === "0" ? "1" : "0"); panel.hidden = true; act("set"); };
+    } else if (a === "tools") {
+      panel.innerHTML = `<div class="lf-row"><span>${ico("bug")}Scute Swarm</span>${game.players.map((p, i) => `<button data-scute="${i}" class="${p.scute ? "on" : ""}"><i class="lf-dot" style="background:${p.color}"></i>${esc(p.name)}</button>`).join("")}</div>
+        <div class="lf-row lf-help">Elige quién lo tiene: le sale un bicho en su asiento. Tócalo cuando entre una tierra (con 6 o más, se duplican); mantenlo para ajustar el número, las tierras o quitarlo.</div>`;
+      panel.querySelectorAll("[data-scute]").forEach((b) => (b.onclick = () => {
+        const p = game.players[+b.dataset.scute];
+        if (p.scute) delete p.scute; else p.scute = { n: "1", ins: "0", lands: 6 };
+        save("lifeGame", game); paint(); act("tools"); sfx.pick();
+      }));
     } else if (a === "dice") {
       panel.innerHTML = `<div class="lf-row lf-dice-row">${[4, 6, 8, 10, 12, 20].map((d) => `<button data-d="${d}">d${d}</button>`).join("")}<button data-d="coin">${ico("coin")}Moneda</button></div>`;
       panel.querySelectorAll("[data-d]").forEach((b) => (b.onclick = () => roll(b.dataset.d)));
@@ -378,7 +470,7 @@ const Life = (() => {
     });
   }
 
-  return { view };
+  return { view, leave };
 })();
 
 views.life = () => Life.view();
