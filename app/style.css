@@ -885,3 +885,22 @@ svg.ico.svg { background: none !important; -webkit-mask: none !important; mask: 
 .lf-seat[data-rot="90"] .lf-extra, .lf-seat[data-rot="270"] .lf-extra { gap: 5px; margin-top: 2px; }
 .lf-seat[data-rot="90"] .lf-tokens, .lf-seat[data-rot="270"] .lf-tokens { margin-bottom: 2px; }
 .lf-seat[data-rot="90"] .lf-tokens .tok, .lf-seat[data-rot="270"] .lf-tokens .tok { font-size: 11px; padding: 2px 7px; }
+/* 6 jugadores enfrentados: la barra en vertical en el centro, sobre la raya entre los dos de lado */
+.lf-table.face.n6 .lf-bar { top: 50%; flex-direction: column; }
+.lf-table.face.n6 .lf-bar button { width: 40px; height: clamp(30px, 6.5vh, 40px); }
+.lf-table.face.n6 .lf-panel { top: calc(50% + 34px); }
+.lf-table.face.n6.flip .lf-panel { top: auto; bottom: calc(50% + 34px); }
+/* los dos de lado dejan sitio a la barra junto a la raya del centro (su «arriba» da a la raya) */
+.lf-table.face.n6 .lf-seat[data-rot="90"] .lf-in, .lf-table.face.n6 .lf-seat[data-rot="270"] .lf-in { padding-top: 26px; box-sizing: border-box; }
+.lf-table.side.n2 .lf-seat[data-rot] .lf-in, .lf-table.side.n4 .lf-seat[data-rot] .lf-in, .lf-table.side.n6 .lf-seat[data-rot] .lf-in { padding-top: 26px; box-sizing: border-box; }
+/* Contenido del asiento: un bloque que se encoge si no cabe (lo calcula fit() en life.js) */
+.lf-body { display: flex; flex-direction: column; align-items: center; justify-content: center; max-width: 100%; transform-origin: center; position: relative; z-index: 2; pointer-events: none; }
+.lf-body > * { pointer-events: auto; }
+.lf-body .lf-life, .lf-body .lf-tokens { pointer-events: none; }
+.lf-scute { flex-wrap: nowrap; white-space: nowrap; }
+/* Con 3 o más jugadores, las etiquetas (monarca, iniciativa…) solo con icono */
+.lf-tokens .tok i { font-style: normal; }
+.lf-table:not(.n2) .lf-tokens .tok i { display: none; }
+.lf-table:not(.n2) .lf-tokens .tok { padding: 3px 7px; }
+/* Margen alrededor del contenido de cada asiento: la barra (siempre en una raya entre asientos) nunca tapa nada */
+.lf-in { box-sizing: border-box; padding: 22px; }

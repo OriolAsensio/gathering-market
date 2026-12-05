@@ -100,8 +100,8 @@ const Life = (() => {
     }, true);
     awake(true);
     paint();
-    addEventListener("resize", fit);
   }
+  addEventListener("resize", fit);  // una sola vez (antes se añadía cada vez que se entraba en Vidas)
   /** Al salir de Vidas (barra de abajo o atrás del móvil): fuera la mesa y la pantalla ya se puede apagar. */
   function leave() { el?.remove(); el = null; awake(false); }
   function fit() {  // los asientos de lado: el contenido gira 90° y se ajusta al hueco
@@ -110,6 +110,12 @@ const Life = (() => {
       inner.style.width = `${side ? seat.clientHeight : seat.clientWidth}px`;
       inner.style.height = `${side ? seat.clientWidth : seat.clientHeight}px`;
       inner.style.transform = `translate(-50%, -50%) rotate(${r}deg)`;
+      const body = inner.querySelector(".lf-body");
+      if (!body) return;
+      body.style.transform = "";
+      const cs = getComputedStyle(inner), h = inner.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 4, w = inner.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 4;
+      const k = Math.min(1, h / body.offsetHeight, w / body.scrollWidth);
+      if (k < 1) body.style.transform = `scale(${k.toFixed(3)})`;
     });
   }
   const isDead = (pl) => !pl.immortal && (pl.life <= 0 || (pl.poison || 0) >= 10 || Object.values(pl.cmd).some((v) => v >= 21));
@@ -126,14 +132,16 @@ const Life = (() => {
         <div class="lf-in" style="background-color:${pl.color};${bg}">
           <button class="lf-tap up" data-i="${i}" data-d="1" aria-label="Más una vida"><span>+</span></button>
           <button class="lf-tap down" data-i="${i}" data-d="-1" aria-label="Menos una vida"><span>−</span></button>
-          <div class="lf-tokens">${game.monarch === i ? `<span class="tok monarch">${ico("crown")}Monarca</span>` : ""}${game.initiative === i ? `<span class="tok init">${ico("sword")}Iniciativa</span>` : ""}${pl.blessing ? `<span class="tok bless">${ico("sparkle")}Bendición</span>` : ""}${pl.immortal ? `<span class="tok immortal">${ico("heart")}No muere</span>` : ""}</div>
+          <div class="lf-delta ${pl.delta > 0 ? "up" : "down"}" id="lf-delta-${i}" style="animation:none" ${pl.delta ? "" : "hidden"}>${pl.delta > 0 ? "+" : ""}${pl.delta}</div>
+          <div class="lf-body">
+          <div class="lf-tokens">${game.monarch === i ? `<span class="tok monarch" title="Monarca">${ico("crown")}<i>Monarca</i></span>` : ""}${game.initiative === i ? `<span class="tok init" title="Iniciativa">${ico("sword")}<i>Iniciativa</i></span>` : ""}${pl.blessing ? `<span class="tok bless" title="Bendición de la ciudad">${ico("sparkle")}<i>Bendición</i></span>` : ""}${pl.immortal ? `<span class="tok immortal" title="No muere">${ico("heart")}<i>No muere</i></span>` : ""}</div>
           <button class="lf-name" data-who="${i}">${esc(pl.name)}</button>
           <div class="lf-life" id="lf-life-${i}">${pl.life}</div>
-          <div class="lf-delta ${pl.delta > 0 ? "up" : "down"}" id="lf-delta-${i}" style="animation:none" ${pl.delta ? "" : "hidden"}>${pl.delta > 0 ? "+" : ""}${pl.delta}</div>
           <div class="lf-extra">${chips(pl, i)}${scuteChip(pl, i)}<button class="lf-ctr add" data-who="${i}" aria-label="Contadores">${ico("plus2")}</button></div>
           ${game.cmdOn && n > 1 ? `<div class="lf-cmdrow">${game.players.map((o, j) => (j === i ? "" : openCtr === `${i}:cmd${j}`
             ? `<span class="lf-cmdopen" style="--c:${o.color}"><button data-ck="cmd${j}" data-ci="${i}" data-cd="-1" aria-label="Quitar uno">−</button><i class="lf-cmdb" style="--c:${o.color};${o.img ? `background-image:url('${o.img}')` : ""}"><b>${pl.cmd[j] || 0}</b></i><button data-ck="cmd${j}" data-ci="${i}" data-cd="1" aria-label="Sumar uno">+</button></span>`
             : `<button class="lf-cmdb ${(pl.cmd[j] || 0) >= 15 ? "hot" : ""}" data-ci="${i}" data-cj="${j}" style="--c:${o.color};${o.img ? `background-image:url('${o.img}')` : ""}" aria-label="Daño de comandante de ${esc(o.name)}"><b>${pl.cmd[j] || 0}</b></button>`)).join("")}</div>` : ""}
+          </div>
           ${dead ? `<div class="lf-skull ${fresh.has(i) ? "pop" : ""}">${ico("skull")}</div>` : ""}
           <div class="lf-flash"></div>
         </div></div>`;
@@ -203,7 +211,7 @@ const Life = (() => {
   // o más, una copia de sí mismo: con 6+ tierras se duplican en cada tierra. Números enormes: BigInt (guardados como texto).
   const bigTxt = (s) => {
     const v = BigInt(s || 0);
-    if (v < 1000000000n) return Number(v).toLocaleString(document.documentElement.lang === "en" ? "en-GB" : "es-ES");
+    if (v < 1000000n) return Number(v).toLocaleString(document.documentElement.lang === "en" ? "en-GB" : "es-ES");
     const t = v.toString();
     return `${t[0]},${t.slice(1, 3)}×10<sup>${t.length - 1}</sup>`;
   };
@@ -354,7 +362,7 @@ const Life = (() => {
     } else if (a === "dice") {
       panel.innerHTML = `<div class="lf-row lf-dice-row">${[4, 6, 8, 10, 12, 20].map((d) => `<button data-d="${d}">d${d}</button>`).join("")}<button data-d="coin">${ico("coin")}Moneda</button></div>`;
       panel.querySelectorAll("[data-d]").forEach((b) => (b.onclick = () => roll(b.dataset.d)));
-    } else if (a === "first") {
+    } else if (a === "draw") {
       // Ruleta: el brillo pasa de asiento en asiento, cada vez más despacio, y se para en uno al azar
       panel.hidden = true;
       const seats = [...el.querySelectorAll(".lf-seat")], n = seats.length, win = rnd(n), steps = n * 3 + win;
@@ -366,11 +374,12 @@ const Life = (() => {
         else { sfx.pick(); buzz(40); bigResult("crown", `Empieza ${game.players[win].name}`, game.players[win].color); setTimeout(() => seats.forEach((s) => s.classList.remove("pick")), 2400); }
       };
       tick();
-    } else if (a === "reset") {
+    } else if (a === "first" || a === "reset") {
+      // Quién empieza y reiniciar: primero se pregunta; con «Sí», todo a cero y se sortea quién empieza; con «No», nada
       panel.innerHTML = `<div class="lf-row"><span>¿Reiniciar la partida? Todos vuelven a ${game.start} vidas y se sortea quién empieza.</span><button data-ok="1" class="on">Sí</button><button data-no="1">No</button></div>`;
       $("[data-ok]", panel).onclick = () => {
         // Estadísticas de los perfiles: partidas y quién ha ganado (si solo queda uno vivo)
-        const all = profiles(), alive = game.players.filter((p) => p.life > 0 && p.poison < 10);
+        const all = profiles(), alive = game.players.filter((p) => !isDead(p));
         for (const p of game.players) { const x = all.find((y) => y.id === p.pid); if (x) x.games = (x.games || 0) + 1; }
         if (alive.length === 1) { const w = all.find((x) => x.id === alive[0].pid); if (w) w.wins = (w.wins || 0) + 1; }
         save("lifeProfiles", all);
@@ -381,7 +390,7 @@ const Life = (() => {
           delete p.scute;
         }
         Object.assign(game, { monarch: null, initiative: null, day: null, turn: 1, started: Date.now() });
-        save("lifeGame", game); paint(); act("first");
+        save("lifeGame", game); paint(); act("draw");
       };
       $("[data-no]", panel).onclick = () => (panel.hidden = true);
     }
