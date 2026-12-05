@@ -15,6 +15,18 @@ const LANG = (() => {
 
 const EXACT = [
   // Añadidos 2026-11-25: orden de cartas y textos que faltaban
+  ["Designaciones", "Designations", "Designacions"],
+  ["¿Puede perder?", "Can they lose?", "Pot perdre?"],
+  ["Sí, como siempre", "Yes, as usual", "Sí, com sempre"],
+  ["No muere", "Can't die", "No mor"],
+  ["«No muere»: para cartas que te dejan seguir jugando con 0 vidas o menos (Platinum Angel, Phyrexian Unlife…).", "«Can't die»: for cards that let you keep playing at 0 life or less (Platinum Angel, Phyrexian Unlife…).", "«No mor»: per a cartes que et deixen seguir jugant amb 0 vides o menys (Platinum Angel, Phyrexian Unlife…)."],
+  ["Bendición de la ciudad", "City's blessing", "Benedicció de la ciutat"],
+  ["Bendición", "Blessing", "Benedicció"],
+  ["Velocidad", "Speed", "Velocitat"],
+  ["Tickets", "Tickets", "Tiquets"],
+  ["El Anillo te tienta", "The Ring tempts you", "L'Anell et tempta"],
+  ["Mazmorras completadas", "Dungeons completed", "Masmorres completades"],
+  ["Los contadores que uses salen debajo de las vidas: tócalo para sumar 1; mantenlo para abrir − y +. Con 10 de veneno, pierde.", "The counters you use appear under the life total: tap to add 1; hold to open − and +. At 10 poison, they lose.", "Els comptadors que facis servir surten sota les vides: toca'l per sumar 1; mantén-lo per obrir − i +. Amb 10 de verí, perd."],
   ["Girar los menús hacia el otro lado", "Turn the menus to the other side", "Girar els menús cap a l'altre costat"],
   ["Daño de comandante", "Commander damage", "Dany de comandant"],
   ["Insectos 1/1", "1/1 Insects", "Insectes 1/1"],
@@ -1454,6 +1466,7 @@ const RULES = [
   [/^(\d+) jugadores$/, "$1 players", "$1 jugadors"],
   [/^Scute Swarm de (.+)$/, "$1's Scute Swarm", "Scute Swarm de $1"],
   [/^Daño de comandante de (.+)$/, "Commander damage from $1", "Dany de comandant de $1"],
+  [/^¿Reiniciar la partida\? Todos vuelven a (\d+) vidas y se sortea quién empieza\.$/, "Restart the game? Everyone goes back to $1 life and who starts is drawn.", "Reiniciar la partida? Tothom torna a $1 vides i es sorteja qui comença."],
 ];
 
 const COL = { en: 1, ca: 2 };

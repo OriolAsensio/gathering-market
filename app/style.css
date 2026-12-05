@@ -842,3 +842,46 @@ svg.ico.svg { background: none !important; -webkit-mask: none !important; mask: 
 .lf-table.side.n5 .lf-panel { top: calc(33.4% + 30px); }
 .lf-table.side.n3.flip .lf-panel { top: auto; bottom: calc(75% + 30px); }
 .lf-table.side.n5.flip .lf-panel { top: auto; bottom: calc(66.6% + 30px); }
+
+/* Vidas 2026-12-06 */
+/* Los menús de la barra se abren en su sitio (antes la animación los movía desde la derecha), con un fundido corto */
+@keyframes lf-fade { from { opacity: 0; } }
+.lf-panel { animation: lf-fade .12s ease-out; }
+.lf-panel.instant { animation: none; }
+/* La calavera solo «salta» al morir, no cada vez que se vuelve a dibujar la mesa */
+.lf-skull { animation: none; } .lf-skull.pop { animation: lf-pop .4s ease-out; }
+.lf-tokens .tok { animation: none; }
+.lf-tokens .tok.bless { background: linear-gradient(180deg, #fff3c4, #e8c45a); }
+.lf-tokens .tok.immortal { background: linear-gradient(180deg, #c9f5d2, #3c8c4a); color: #fff; }
+/* «Alrededor» con impares: barra horizontal en la raya, justo encima del jugador que ocupa todo el ancho */
+.lf-table.side.odd .lf-bar { flex-direction: row; }
+.lf-table.side.odd.n3 .lf-bar { top: 50%; }
+.lf-table.side.odd.n5 .lf-bar { top: 66.67%; }
+.lf-table.side.odd .lf-bar button { width: clamp(30px, 9vw, 40px); height: clamp(30px, 9vw, 40px); }
+.lf-table.side.odd.n3 .lf-panel { top: auto; bottom: calc(50% + 30px); }
+.lf-table.side.odd.n5 .lf-panel { top: auto; bottom: calc(33.33% + 30px); }
+.lf-table.side.odd.n3.flip .lf-panel { bottom: auto; top: calc(50% + 30px); }
+.lf-table.side.odd.n5.flip .lf-panel { bottom: auto; top: calc(66.67% + 30px); }
+.lf-panel { max-height: 44vh; }
+/* Día / noche en la barra (se cambia en el perfil de cualquier jugador) */
+.lf-daynight { width: 30px; display: grid; place-items: center; color: #ffd66b; } .lf-daynight.night { color: #9fb3ff; }
+.lf-daynight svg.ico { margin: 0; }
+/* Daño de comandante abierto con − y + */
+.lf-cmdopen { display: inline-flex; align-items: center; gap: 4px; padding: 2px; border-radius: 999px; background: rgba(0,0,0,.75); box-shadow: 0 0 0 2px var(--gold); }
+.lf-cmdopen > button { width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(255,255,255,.15); color: #fff; font: 700 22px var(--display); }
+.lf-cmdopen .lf-cmdb { display: grid; }
+/* Designaciones y «no muere» en el perfil del jugador */
+.lf-desig { display: flex; flex-wrap: wrap; gap: 8px; }
+.lf-desig button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid rgba(214,168,78,.4); background: rgba(255,255,255,.04); color: var(--text); border-radius: 12px; padding: 9px 12px; font: inherit; }
+.lf-desig button.on { background: var(--gold); color: #1a1209; border-color: var(--gold); font-weight: 700; }
+.lf-desig svg.ico { margin: 0; }
+/* Asientos de lado (girados): el contenido más compacto para que no se corte por los bordes */
+.lf-seat[data-rot="90"] .lf-life, .lf-seat[data-rot="270"] .lf-life { font-size: clamp(46px, 14vmin, 110px); margin: 2px 0; }
+.lf-seat[data-rot="90"] .lf-name, .lf-seat[data-rot="270"] .lf-name { font-size: 12px; padding: 2px 10px; }
+.lf-seat[data-rot="90"] .lf-cmdb, .lf-seat[data-rot="270"] .lf-cmdb { width: 32px; height: 32px; border-width: 2px; }
+.lf-seat[data-rot="90"] .lf-cmdb b, .lf-seat[data-rot="270"] .lf-cmdb b { font-size: 14px; min-width: 22px; padding: 0 4px; }
+.lf-seat[data-rot="90"] .lf-cmdrow, .lf-seat[data-rot="270"] .lf-cmdrow { gap: 5px; margin-top: 3px; }
+.lf-seat[data-rot="90"] .lf-ctr, .lf-seat[data-rot="270"] .lf-ctr { min-height: 28px; font-size: 14px; padding: 2px 8px; }
+.lf-seat[data-rot="90"] .lf-extra, .lf-seat[data-rot="270"] .lf-extra { gap: 5px; margin-top: 2px; }
+.lf-seat[data-rot="90"] .lf-tokens, .lf-seat[data-rot="270"] .lf-tokens { margin-bottom: 2px; }
+.lf-seat[data-rot="90"] .lf-tokens .tok, .lf-seat[data-rot="270"] .lf-tokens .tok { font-size: 11px; padding: 2px 7px; }
