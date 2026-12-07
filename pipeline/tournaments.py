@@ -15,9 +15,18 @@ from pauper_meta import get, parse_list
 # (el buscador devuelve pocos resultados por búsqueda: "Paupergeddon" solo da los clasificatorios, "Main Event" da el principal).
 FEATURED = [
     (1, lambda name, place: bool(re.search(r"super", name, re.I) and re.search(r"ingenio|bcn", name + " " + place, re.I)), ["Edición Super"], "PAU"),
-    (2, lambda name, place: bool(re.search(r"paupergeddon", name, re.I) and re.search(r"main event", name, re.I)), ["Main Event", "Paupergeddon"], "PAU"),
+    (2, lambda name, place: is_paupergeddon(name), ["Main Event", "Paupergeddon"], "PAU"),
     (3, lambda name, place: bool(re.search(r"ll?iga catalana", name, re.I)), ["Lliga Catalana", "Liga Catalana", "Catalana"], "LE"),
 ]
+# Clasificatorios y torneos paralelos del Paupergeddon: no son el principal
+PG_SIDE = re.compile(r"trial|qualif|road to|tappa|step|series|weekly|league|lega|last chance|lcq|ptq|side|grinder|warm[- ]?up|super sunday|team|2hg|sealed|draft", re.I)
+
+
+def is_paupergeddon(name):
+    """El principal del Paupergeddon (Lucca): «… Main Event» o, sin eso, un Paupergeddon que no es clasificatorio ni paralelo."""
+    return bool(re.search(r"paupergeddon", name, re.I) and (re.search(r"main event", name, re.I) or not PG_SIDE.search(name)))
+
+
 # Torneos de todos los formatos (código de MTGTop8 → código de la app) y cuántos recientes se miran de cada uno
 FORMATS = [("PAU", "PAU"), ("ST", "ST"), ("MO", "MO"), ("PI", "PI"), ("LE", "LE"), ("VI", "VI"), ("PREM", "PREM"), ("PEA", "PEA"),
            ("EDH", "DC"), ("cEDH", "cEDH"), ("HIGH", "HIGH"), ("CHL", "CHL"), ("EXP", "EXP"), ("HI", "HI")]
@@ -47,7 +56,7 @@ ROW_RE = re.compile(r"<div[^>]*>\s*<div[^>]*class=S\d+[^>]*>([^<]{1,8})</div>.{0
                     r".{0,400}?player[^>]*>([^<]+)</a>", re.S)
 PLAYERS_RE = re.compile(r"(\d+) players")
 # Torneos grandes de los que se avisa en "Baneos y eventos" (además de los destacados)
-BIG_RE = re.compile(r"\bRCQ\b|Regional Championship|World Championship|Pro Tour|Paupergeddon.*Main Event|Showcase|Grand Prix", re.I)
+BIG_RE = re.compile(r"\bRCQ\b|Regional Championship|World Championship|Pro Tour|Showcase|Grand Prix|Eternal Weekend", re.I)
 
 
 def is_featured(name, place, fmt="PAU"):
@@ -114,7 +123,17 @@ def scrape(fmt="PAU", code="PAU"):
     lists_left = LIST_BUDGET
     for eid, name, place, day in events[:recent] + [e for e in events[recent:] if is_featured(e[1], e[2], fmt)]:
         featured = is_featured(name, place, fmt)
-        if not conn.execute("SELECT 1 FROM tournaments WHERE id = ?", (eid,)).fetchone():
+        stored = conn.execute("SELECT featured, date, players FROM tournaments WHERE id = ?", (eid,)).fetchone()
+        if stored and featured and not stored[0]:
+            with conn:
+                conn.execute("UPDATE tournaments SET featured = ? WHERE id = ?", (featured, eid))
+            top = conn.execute("SELECT rank, deck_id, archetype, player FROM tournament_decks WHERE event_id = ? ORDER BY rowid", (eid,)).fetchall()
+            if top:
+                rank1 = next((r for r in top if r[0] == "1"), top[0])
+                with conn:
+                    add_event(conn, stored[1], "event", f"🏆 {name}: gana {rank1[2]}",
+                              f"{rank1[3]} gana {name} ({place}){f' con {stored[2]} jugadores' if stored[2] else ''}. Mira el top 8 en Mazos → Torneos.")
+        if not stored:
             if new >= NEW_PER_RUN and not featured:
                 continue  # en la próxima vuelta
             page = get(f"event?e={eid}&f={fmt}")
@@ -129,11 +148,11 @@ def scrape(fmt="PAU", code="PAU"):
                              (eid, code, name, place, day, featured, int(players.group(1)) if players else None))
                 conn.executemany("INSERT OR IGNORE INTO tournament_decks VALUES (?,?,?,?,?)", [(eid, *r) for r in rows])
             new += 1
-            if (featured or BIG_RE.search(name)) and rows:
+            if (featured or BIG_RE.search(name) or is_paupergeddon(name)) and rows:
                 rank1 = next((r for r in rows if r[0] == "1"), rows[0])
                 with conn:
                     add_event(conn, day, "event", f"🏆 {name}: gana {rank1[2]}",
-                              f"{rank1[3]} gana {name} ({place}){f' con {players.group(1)} jugadores' if players else ''}. Mira el top 8 en Mazos → Ganadores de torneos.")
+                              f"{rank1[3]} gana {name} ({place}){f' con {players.group(1)} jugadores' if players else ''}. Mira el top 8 en Mazos → Torneos.")
         day = day or conn.execute("SELECT date FROM tournaments WHERE id = ?", (eid,)).fetchone()[0]
         rows = conn.execute("SELECT rank, deck_id, archetype, player FROM tournament_decks WHERE event_id = ? ORDER BY rowid",
                             (eid,)).fetchall()

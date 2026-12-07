@@ -2334,9 +2334,10 @@ async function alertSettings(box) {
     <div class="sub">y al menos</div>
     <div class="seg">${MINS.map((x) => `<button data-min="${x}" class="${x === p.min ? "on" : ""}">${euro(x / 100)}</button>`).join("")}</div>
     <div class="hint">Cuenta desde el último aviso de esa carta: también avisa si sube poco a poco durante varios días.</div>
-    ${Runner ? `<button class="btn" id="al-test">${ico("bell")}Probar aviso</button>
+    ${Runner ? `<div id="al-battery"></div><button class="btn" id="al-test">${ico("bell")}Probar aviso</button>
       <div class="hint" id="al-status"></div>
-      <div class="hint">¿No llega? En Ajustes de Android → Aplicaciones → Gather in One: permite las notificaciones, el inicio automático y quita la restricción de batería. Android revisa los precios cada media hora como mínimo, cuando hay conexión.</div>` : ""}`;
+      <div class="hint">¿No llega? En Ajustes de Android → Aplicaciones → Gather in One: permite las notificaciones y pon la batería «Sin restricciones». Con eso el móvil mira los precios y los avisos cada 15 minutos aunque la app esté cerrada (cuando hay conexión).</div>` : ""}`;
+  batteryBox($("#al-battery", box));
   const save = async (body) => { await api("/api/alertprefs", body); syncRunner(); alertSettings(box); toast("Avisos actualizados"); };
   box.querySelectorAll("[data-pct]").forEach((b) => (b.onclick = () => save({ pct: +b.dataset.pct })));
   box.querySelectorAll("[data-min]").forEach((b) => (b.onclick = () => save({ min: +b.dataset.min })));
@@ -2345,7 +2346,7 @@ async function alertSettings(box) {
     const el = $("#al-status", box);
     if (!el) return;
     if (!s?.at) { el.textContent = "El móvil aún no ha revisado los precios en segundo plano. Si en un día sigue así, Android está parando la tarea: mira los ajustes de abajo."; return; }
-    const when = new Date(s.at).toLocaleString("es-ES", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+    const when = new Date(s.at).toLocaleString(DATE_LOCALE(), { weekday: "short", hour: "2-digit", minute: "2-digit" });
     el.textContent = s.err ? `Última revisión en segundo plano: ${when}, con un error (${s.err}).`
       : `Última revisión en segundo plano: ${when} · ${plural(s.cards || 0, "carta vigilada", "cartas vigiladas")} · ${s.same ? "aún no hay precios nuevos" : s.sent ? plural(s.sent, "aviso enviado", "avisos enviados") : "ninguna se ha movido tanto como pides"}.`;
   }).catch(() => {});
@@ -3335,6 +3336,7 @@ async function boot() {
   checkAlertDot();
   if (await openDeckLink()) { /* abierto un mazo compartido */ }
   else if (!store("accountAsked") && !Cloud.user) accountWelcome(); else dailyReport();
+  setTimeout(() => { if ($("#sheet").hidden && location.hash !== "#life") askBatteryOnce(); }, 5000);  // sin tapar otra ventana ni una partida
   syncRunner();
   Cloud.sync().then((r) => { if (r === "pulled") { cid = 1; store("cid", "1"); loadSummary(); render(); toast("Datos actualizados desde tu cuenta"); } })
     .catch(() => toast("Sin conexión con la nube: se guardará cuando vuelva"));
@@ -3388,6 +3390,7 @@ async function dailyReport() {
 const Native = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins : null;
 if (Native) {
   Native.App?.addListener("backButton", () => {
+    if (document.querySelector(".c3d")) { view3d.close?.(); return; }  // la carta en 3D, primero
     if ($("#scanner")) { burstDone(); return; }  // como la X: lo escaneado en ráfaga o para un cambio no se pierde
     if (!$("#sheet").hidden) sheetBack();
     else if ((location.hash || "#collection") !== "#collection") location.hash = "#collection";
@@ -3400,6 +3403,32 @@ if (Native) {
 
 // Tarea en segundo plano (mobile/runners/background.js): avisa de tus cartas aunque la app esté cerrada.
 const Runner = Native?.BackgroundRunner || null;
+// Batería sin restricciones: sin esto, Android (y sobre todo Samsung) duerme la app y los avisos solo llegan al abrirla
+const Battery = Native ? Native.Battery || window.Capacitor.registerPlugin?.("Battery") : null;
+async function batteryBox(box) {
+  if (!box || !Battery) return;
+  const s = await Battery.status().catch(() => null);
+  if (!s || s.unrestricted) { box.innerHTML = ""; return; }
+  box.innerHTML = `<div class="warn">${ico("bell")}<b>Los avisos solo te llegan al abrir la app.</b> Android la duerme para ahorrar batería.
+    <button class="btn primary block" id="bat-go" style="margin-top:8px">Permitir avisos con la app cerrada</button></div>`;
+  $("#bat-go", box).onclick = async () => {
+    await Battery.request().catch(() => {});
+    // al volver de la ventana del sistema, se mira otra vez
+    const again = () => { document.removeEventListener("visibilitychange", again); setTimeout(() => batteryBox(box), 600); };
+    document.addEventListener("visibilitychange", again);
+  };
+}
+// Una vez, al abrir la app: si los avisos no pueden llegar con la app cerrada, se pregunta
+async function askBatteryOnce() {
+  if (!Battery || store("batteryAsked")) return;
+  const s = await Battery.status().catch(() => null);
+  if (!s || s.unrestricted) return;
+  store("batteryAsked", "1");
+  const body = openSheet(`<h3>Avisos con la app cerrada</h3><div class="hint">Para avisarte de tus cartas, torneos y baneos sin abrir la app, Android tiene que dejarla funcionar en segundo plano. Te saldrá una ventana del sistema: pulsa «Permitir».</div>
+    <div class="row-btns"><button class="btn" id="bat-no">Ahora no</button><button class="btn primary" id="bat-yes">Permitir</button></div>`);
+  $("#bat-no", body).onclick = closeSheet;
+  $("#bat-yes", body).onclick = async () => { closeSheet(); await Battery.request().catch(() => {}); };
+}
 async function syncRunner() {
   if (!Runner) return;
   try { await Runner.dispatchEvent({ label: "app.gatheringmarket.prices", event: "syncCollection", details: await Engine.call("/api/watchids") }); }
@@ -3440,6 +3469,75 @@ function notifyLocal(e) {
   LN.schedule({ notifications: [{ id: Math.floor(Math.random() * 2 ** 31), title: String(e.title).replace(/^\p{Extended_Pictographic}️?\s*/u, ""), body: e.body || "" }] }).catch(() => {});  // sin emojis
 }
 
+
+// ---------- carta en 3D: se gira con el dedo; delante la carta y detrás su otra cara (o el dorso de Magic) ----------
+// Debajo de cada imagen grande de carta (ventanas de carta) sale «Ver en 3D». Todo en el navegador (CSS 3D): va igual en la web y en el APK.
+const MTG_BACK = "https://backs.scryfall.io/large/0/a/0aeebaf5-8c7d-4636-9e82-8c27447861f7.jpg";
+const largeOf = (u) => String(u || "").replace("/normal/", "/large/").replace("/small/", "/large/");
+function view3d(front, name) {
+  document.querySelector(".c3d")?.remove();
+  const ov = document.createElement("div");
+  ov.className = "c3d";
+  const layers = Array.from({ length: 9 }, (_, k) => `<i class="c3d-edge" style="transform:translateZ(${(k - 4) * 0.35}px)"></i>`).join("");
+  ov.innerHTML = `<div class="c3d-stage"><div class="c3d-card">${layers}
+      <img class="c3d-face front" alt="${esc(name)}" src="${esc(largeOf(front))}"><img class="c3d-face back" alt="" src="${esc(MTG_BACK)}"><i class="c3d-glare"></i></div></div>
+    <div class="c3d-name">${esc(name)}</div><div class="c3d-hint">Arrastra para girarla</div>
+    <div class="c3d-btns"><button class="btn" data-flip="1">${ico("refresh")}Darle la vuelta</button><button class="btn primary" data-close="1">${ico("close")}Cerrar</button></div>`;
+  document.body.appendChild(ov);
+  // Detrás: la otra cara si es de dos caras (Scryfall: …/back/…); si no, el dorso de Magic
+  if (/\/front\//.test(front)) { const im = new Image(); im.onload = () => { $(".c3d-face.back", ov).src = im.src; }; im.src = largeOf(front).replace("/front/", "/back/"); }
+  const card = $(".c3d-card", ov);
+  let rx = -8, ry = -24, vx = 0, vy = 0, drag = null, idle = true, raf = 0, last = performance.now();
+  const draw = () => {
+    card.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`;
+    const a = ((ry % 360) + 360) % 360;  // brillo que se mueve al girar
+    card.style.setProperty("--gx", `${50 + Math.sin((a * Math.PI) / 180) * 60}%`);
+    card.style.setProperty("--gy", `${50 - rx * 1.2}%`);
+  };
+  const tick = (t) => {
+    const dt = Math.min(48, t - last); last = t;
+    if (!drag) {
+      if (idle) ry += dt * 0.018;  // gira solo, despacio, hasta que la tocas
+      else { ry += vy * dt; rx += vx * dt; vx *= 0.94; vy *= 0.94; rx += (-8 - rx) * 0.02; }
+    }
+    rx = Math.max(-70, Math.min(70, rx));
+    draw();
+    raf = requestAnimationFrame(tick);
+  };
+  raf = requestAnimationFrame(tick);
+  const stage = $(".c3d-stage", ov);
+  stage.onpointerdown = (e) => { idle = false; drag = { x: e.clientX, y: e.clientY, t: performance.now() }; stage.setPointerCapture?.(e.pointerId); };
+  stage.onpointermove = (e) => {
+    if (!drag) return;
+    const now = performance.now(), dx = e.clientX - drag.x, dy = e.clientY - drag.y, dt = Math.max(8, now - drag.t);
+    ry += dx * 0.45; rx -= dy * 0.45; vy = (dx * 0.45) / dt; vx = (-dy * 0.45) / dt;
+    drag = { x: e.clientX, y: e.clientY, t: now };
+  };
+  stage.onpointerup = stage.onpointercancel = () => { drag = null; };
+  const close = () => { cancelAnimationFrame(raf); ov.remove(); document.removeEventListener("keydown", key); };
+  const key = (e) => { if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", key);
+  $("[data-close]", ov).onclick = close;
+  ov.onclick = (e) => { if (e.target === ov) close(); };
+  $("[data-flip]", ov).onclick = () => {  // media vuelta animada
+    idle = false; vx = vy = 0;
+    const from = ry, to = Math.round((ry + 180) / 180) * 180, t0 = performance.now();
+    const step = (t) => { const k = Math.min(1, (t - t0) / 600), e = 1 - (1 - k) ** 3; ry = from + (to - from) * e; if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  };
+  view3d.close = close;
+}
+// Botón «Ver en 3D» debajo de cada imagen grande de carta, también en las ventanas que se dibujan después
+new MutationObserver(() => {
+  document.querySelectorAll("#sheet-body img.card-big:not([data-3d])").forEach((img) => {
+    img.dataset["3d"] = "1";
+    const b = document.createElement("button");
+    b.className = "btn view3d-btn"; b.innerHTML = `${ico("cards")}Ver en 3D`;
+    b.onclick = () => view3d(img.currentSrc || img.src, img.alt || "");
+    img.insertAdjacentElement("afterend", b);
+    img.style.cursor = "zoom-in"; img.addEventListener("click", () => view3d(img.currentSrc || img.src, img.alt || ""));
+  });
+}).observe(document.body, { childList: true, subtree: true });
 
 // Web: guardar la app para que abra sin internet (sw.js). La primera vez se guarda también lo que ya se ha cargado.
 if ("serviceWorker" in navigator && !window.Capacitor?.isNativePlatform?.() && location.protocol.startsWith("http")) {

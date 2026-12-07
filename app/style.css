@@ -904,3 +904,19 @@ svg.ico.svg { background: none !important; -webkit-mask: none !important; mask: 
 .lf-table:not(.n2) .lf-tokens .tok { padding: 3px 7px; }
 /* Margen alrededor del contenido de cada asiento: la barra (siempre en una raya entre asientos) nunca tapa nada */
 .lf-in { box-sizing: border-box; padding: 22px; }
+
+/* Carta en 3D */
+.c3d { position: fixed; inset: 0; z-index: 9000; background: radial-gradient(circle at 50% 40%, rgba(60,42,18,.97), rgba(5,3,2,.98) 70%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px; animation: lf-fade .15s ease-out; touch-action: none; user-select: none; -webkit-user-select: none; }
+.c3d-stage { perspective: 1300px; width: min(78vw, 46vh); aspect-ratio: 63 / 88; cursor: grab; touch-action: none; }
+.c3d-stage:active { cursor: grabbing; }
+.c3d-card { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; will-change: transform; --gx: 50%; --gy: 50%; }
+.c3d-face, .c3d-edge, .c3d-glare { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 4.6% / 3.3%; }
+.c3d-face { object-fit: cover; backface-visibility: hidden; -webkit-backface-visibility: hidden; background: #111; -webkit-user-drag: none; pointer-events: none; }
+.c3d-face.front { transform: translateZ(1.6px); }
+.c3d-face.back { transform: rotateY(180deg) translateZ(1.6px); }
+.c3d-edge { background: #1b1b1b; box-shadow: inset 0 0 0 1px #2c2c2c; }
+.c3d-glare { transform: translateZ(1.7px); pointer-events: none; backface-visibility: hidden; -webkit-backface-visibility: hidden; background: radial-gradient(circle at var(--gx) var(--gy), rgba(255,255,255,.18), rgba(255,255,255,0) 45%); }
+.c3d-name { font: 700 20px var(--display); color: var(--gold); text-align: center; text-shadow: 0 2px 10px #000; }
+.c3d-hint { font-size: 13px; opacity: .7; margin-top: -8px; }
+.c3d-btns { display: flex; gap: 10px; }
+.view3d-btn { display: flex; margin: -2px auto 8px; }

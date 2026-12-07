@@ -14,7 +14,7 @@ on:
   schedule:
     # 07:00 y 19:00 UTC = 8:00 y 20:00 en España en invierno (9:00 y 21:00 en verano).
     # La segunda vuelta refresca el meta; los precios del día no se repiten y los avisos tampoco.
-    - cron: "0 7,19 * * *"
+    - cron: "0 1,7,13,19 * * *"   # cada 6 h: torneos grandes y precios llegan antes
   workflow_dispatch:        # botón "Run workflow" para lanzarla a mano
   push:
     branches: [main]

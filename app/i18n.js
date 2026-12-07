@@ -15,6 +15,16 @@ const LANG = (() => {
 
 const EXACT = [
   // Añadidos 2026-11-25: orden de cartas y textos que faltaban
+  ["Ver en 3D", "View in 3D", "Veure en 3D"],
+  ["Darle la vuelta", "Flip it", "Girar-la"],
+  ["Arrastra para girarla", "Drag to rotate it", "Arrossega per girar-la"],
+  ["Los avisos solo te llegan al abrir la app.", "Alerts only reach you when you open the app.", "Els avisos només et arriben en obrir l'app."],
+  ["Android la duerme para ahorrar batería.", "Android puts it to sleep to save battery.", "Android l'adorm per estalviar bateria."],
+  ["Permitir avisos con la app cerrada", "Allow alerts with the app closed", "Permetre avisos amb l'app tancada"],
+  ["Avisos con la app cerrada", "Alerts with the app closed", "Avisos amb l'app tancada"],
+  ["Para avisarte de tus cartas, torneos y baneos sin abrir la app, Android tiene que dejarla funcionar en segundo plano. Te saldrá una ventana del sistema: pulsa «Permitir».", "To alert you about your cards, tournaments and bans without opening the app, Android has to let it run in the background. A system window will appear: tap «Allow».", "Per avisar-te de les teves cartes, tornejos i bans sense obrir l'app, Android l'ha de deixar funcionar en segon pla. Et sortirà una finestra del sistema: prem «Permetre»."],
+  ["Permitir", "Allow", "Permetre"],
+  ["¿No llega? En Ajustes de Android → Aplicaciones → Gather in One: permite las notificaciones y pon la batería «Sin restricciones». Con eso el móvil mira los precios y los avisos cada 15 minutos aunque la app esté cerrada (cuando hay conexión).", "Not arriving? In Android Settings → Apps → Gather in One: allow notifications and set battery to «Unrestricted». Then the phone checks prices and alerts every 15 minutes even with the app closed (when online).", "No arriba? A Configuració d'Android → Aplicacions → Gather in One: permet les notificacions i posa la bateria «Sense restriccions». Amb això el mòbil mira els preus i els avisos cada 15 minuts encara que l'app estigui tancada (quan hi ha connexió)."],
   ["Designaciones", "Designations", "Designacions"],
   ["¿Puede perder?", "Can they lose?", "Pot perdre?"],
   ["Sí, como siempre", "Yes, as usual", "Sí, com sempre"],
