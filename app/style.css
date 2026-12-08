@@ -921,3 +921,4 @@ svg.ico.svg { background: none !important; -webkit-mask: none !important; mask: 
 .c3d-hint { font-size: 13px; opacity: .7; margin-top: -8px; }
 .c3d-btns { display: flex; gap: 10px; }
 .view3d-btn { display: flex; margin: -2px auto 8px; }
+#web-btn { text-decoration: none; } #web-btn[hidden] { display: none; }

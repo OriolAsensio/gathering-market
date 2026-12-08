@@ -1056,7 +1056,8 @@ const Engine = (() => {
           for (let i = 0; i < flat.length; i++) {
             for (let j = i + 2; j <= Math.min(flat.length, i + 40); j++) {
               const oi = lang.map.get(flat.slice(i, j));
-              if (oi != null && j - i >= 3) {
+              // Nombres cortos (Île, Rayo…) solo si son casi toda la línea: dentro de otra palabra («mobile») no cuentan
+              if (oi != null && j - i >= 3 && (j - i >= 6 || (i <= 1 && flat.length - j <= 3))) {
                 bump(toKey(oi), 1 + Math.min(j - i, 20) / 100 - y * 0.5, enSame(oi, flat.slice(i, j)) ? "en" : lang.code);
                 if (j - i >= Math.max(6, flat.length * 0.6)) exactHit = true;  // un trozo corto no descarta el resto
               }

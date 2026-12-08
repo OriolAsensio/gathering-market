@@ -216,6 +216,9 @@ function tourSheet(t) {
 }
 // Compartir la web (también desde la app de Android: se comparte el enlace de la web)
 $("#share-btn").innerHTML = ico("share");
+// En el APK: botón para abrir la web de la app en el navegador (en la web no hace falta)
+$("#web-btn").innerHTML = ico("globe");
+$("#web-btn").hidden = !window.Capacitor?.isNativePlatform?.();
 $("#share-btn").onclick = async () => {
   const native = window.Capacitor?.isNativePlatform?.();
   const url = native ? "https://oriolasensio.github.io/gathering-market/" : location.origin + location.pathname;
@@ -2466,7 +2469,7 @@ async function startScan() {
   await video.play().catch(() => {});
   S.burst ||= [];
   S.burstOn = !!S.tradeSide || store("scanBurst") === "1";  // escanear para un cambio: siempre en ráfaga
-  Object.assign(S, { running: true, busy: false, paused: false, last: null, hits: 0, n: 0, seen: [], readAt: 0, triedCams: new Set(),
+  Object.assign(S, { running: true, busy: false, paused: false, last: null, hits: 0, n: 0, nativeErr: 0, noNative: false, seen: [], readAt: 0, triedCams: new Set(),
     camSharp: {}, backToBest: false, blurSince: 0, sharpMax: 0, camSince: Date.now() });
   document.documentElement.classList.add("lock");
   status("Preparando el lector…");
@@ -2697,7 +2700,9 @@ async function scanTick() {
     const timeout = new Promise((_, no) => setTimeout(() => no(new Error("lento")), 12000));
     const ocr = !NON_LATIN.has(lang) && nativeOcr();
     if (ocr) {
-      lines = await nativeLines(ocr).catch((e) => { S.noNative = true; console.warn("Lector nativo:", e); return []; });
+      // Un fallo suelto (p. ej. el vídeo aún sin imagen) no quita el lector nativo para siempre: solo 3 seguidos
+      lines = await nativeLines(ocr).then((l) => { S.nativeErr = 0; return l; })
+        .catch((e) => { if (++S.nativeErr >= 3) S.noNative = true; console.warn("Lector nativo:", e); return []; });
     } else if (S.n % 3 === 0) {
       const r = await Promise.race([getWorker(wc, `whole:${wc}`, 11).then((w) => w.recognize(strips.whole)), timeout]);
       lines = ocrLines(r.data, strips.whole);

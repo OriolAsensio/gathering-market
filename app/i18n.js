@@ -716,6 +716,7 @@ const EXACT = [
   ["Cartas que combinan", "Cards that combo", "Cartes que combinen"],
   ["No se ha podido cargar el lector de texto (¿sin internet?)", "Couldn't load the text reader (no internet?)", "No s'ha pogut carregar el lector de text (sense internet?)"],
   ["Contraseña no válida", "Wrong password", "Contrasenya no vàlida"], ["Compartir la web", "Share the website", "Compartir la web"],
+  ["Abrir la web", "Open the website", "Obrir la web"],
   ["Con firma del artista podría venderse por unos", "Signed by the artist it could sell for about", "Signada per l'artista es podria vendre per uns"],
   ["Con arte pintado a mano (alter) podría venderse por unos", "With hand-painted art (alter) it could sell for about", "Amb art pintat a mà (alter) es podria vendre per uns"],
   ["Firmada y con arte propio podría venderse por unos", "Signed and with its own art it could sell for about", "Signada i amb art propi es podria vendre per uns"],
