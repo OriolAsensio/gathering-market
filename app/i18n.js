@@ -15,6 +15,7 @@ const LANG = (() => {
 
 const EXACT = [
   // Añadidos 2026-11-25: orden de cartas y textos que faltaban
+  ["Las listas que faltan se van añadiendo en las próximas actualizaciones.", "Missing lists are added in the next updates.", "Les llistes que falten s'aniran afegint a les properes actualitzacions."],
   ["Ver en 3D", "View in 3D", "Veure en 3D"],
   ["Darle la vuelta", "Flip it", "Girar-la"],
   ["Arrastra para girarla", "Drag to rotate it", "Arrossega per girar-la"],

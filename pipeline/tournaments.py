@@ -33,7 +33,7 @@ FORMATS = [("PAU", "PAU"), ("ST", "ST"), ("MO", "MO"), ("PI", "PI"), ("LE", "LE"
 RECENT_OTHER = 60       # (todos los de las páginas que se leen)
 PAGES = 3               # páginas de torneos de MTGTop8 por formato (~15 torneos cada una)
 NEW_PER_RUN = 4         # torneos nuevos por formato y vuelta (cada uno son 5 s + sus listas): el resto, en las siguientes
-TOP_LISTS = 4           # listas que se bajan de cada torneo (las del top 4)
+TOP_LISTS = 8           # listas que se bajan de cada torneo (las del top 8)
 LIST_BUDGET = 16        # listas nuevas por formato y vuelta (también las que faltan de torneos ya guardados)
 # Ediciones del Super Pauper (inGenio BCN) encontradas en MTGTop8 (2026-11-27). El buscador de MTGTop8 devuelve muy pocos
 # resultados por búsqueda, así que se guardan aquí y cada día solo se buscan las siguientes ediciones ("46º Edición"…).
@@ -46,7 +46,7 @@ KNOWN_SUPER = {56993: "Super Pauper BCN 16 Edition @ Ingenio BCN Games (Barcelon
                88830: "41ª Edición Super Event @ Ingeniobcn (Barcelona)", 90254: "42º Edición Super PauperBlast @ Ingeniobcn (Barcelona)",
                90850: "43º Edición Super Ingenio @ Ingeniobcn (Barcelona)", 94308: "45º Edición Super @ inGenio BCN Games (Barcelona)"}
 RECENT = 12          # torneos recientes que se miran
-FEATURED_TOP = 8     # listas que se bajan de cada destacado
+FEATURED_TOP = 16    # listas que se bajan de cada destacado (todo el top 16 que se publica)
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS tournaments (id INTEGER PRIMARY KEY, format TEXT, name TEXT, place TEXT, date TEXT, featured INTEGER, players INTEGER);
 CREATE TABLE IF NOT EXISTS tournament_decks (event_id INTEGER, rank TEXT, deck_id INTEGER, archetype TEXT, player TEXT, PRIMARY KEY (event_id, deck_id));

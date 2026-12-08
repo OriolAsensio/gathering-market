@@ -1014,7 +1014,7 @@ async function winnersView(box, format = "PAU") {
   box.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => {
     const t = tours.find((x) => x.id === +b.dataset.t);
     const body = openSheet(`<h3>${esc(t.name)}</h3><div class="sub">${esc(t.place)} · ${fdate(t.date)}${t.players ? ` · <span>${t.players} jugadores</span>` : ""}</div>
-      <div class="hint">Del ganador está la lista completa; del resto, el arquetipo y el jugador.</div>
+      ${t.top.some((d) => !d.has_list) ? `<div class="hint">Las listas que faltan se van añadiendo en las próximas actualizaciones.</div>` : ""}
       <div class="list">${t.top.map(deckRow).join("")}</div>`);
     body.querySelectorAll("[data-id]").forEach((x) => (x.onclick = () => deckSheet(x.dataset.id)));
   }));
