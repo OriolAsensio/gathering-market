@@ -43,9 +43,18 @@ window.GM_CONFIG = {
   tesseractBase: "vendor/tesseract/",       // lector del escáner, sin internet
 };
 `);
-// Código nativo propio (mobile/android no está en git): lector de texto del escáner (ML Kit).
-const javaDir = join(mobile, "android", "app", "src", "main", "java", "app", "gatheringmarket");
-if (existsSync(javaDir)) {
+// Código nativo propio (mobile/android no está en git): lector de texto del escáner (ML Kit), avisos, batería.
+// Identificador de la app: app.gatherinone (antes app.gatheringmarket; el proyecto Android se pasa solo al nuevo).
+const APP_ID = "app.gatherinone", OLD_ID = "app.gatheringmarket";
+const javaRoot = join(mobile, "android", "app", "src", "main", "java", "app");
+const javaDir = join(javaRoot, "gatherinone");
+if (existsSync(join(mobile, "android", "app"))) {
+  mkdirSync(javaDir, { recursive: true });
+  rmSync(join(javaRoot, "gatheringmarket"), { recursive: true, force: true });
+  for (const f of [join(mobile, "android", "app", "build.gradle"), join(mobile, "android", "app", "src", "main", "res", "values", "strings.xml")]) {
+    const s = readFileSync(f, "utf8");
+    if (s.includes(OLD_ID)) writeFileSync(f, s.split(OLD_ID).join(APP_ID));
+  }
   for (const f of ["OcrPlugin.java", "BatteryPlugin.java", "AlertsPlugin.java", "AlertsWorker.java", "MainActivity.java"]) cpSync(join(mobile, "native", f), join(javaDir, f));
   // Permiso para pedir «batería sin restricciones» (avisos con la app cerrada)
   const manifest = join(mobile, "android", "app", "src", "main", "AndroidManifest.xml"), perm = '<uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />';

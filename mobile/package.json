@@ -6,7 +6,7 @@
   "scripts": {
     "web": "node scripts/build-web.mjs",
     "sync": "node scripts/build-web.mjs && npx cap sync android",
-    "apk": "node scripts/build-web.mjs && npx cap sync android && cd android && gradlew.bat assembleDebug --no-daemon && copy /Y app\\build\\outputs\\apk\\debug\\app-debug.apk ..\\..\\Gathering-Market.apk"
+    "apk": "node scripts/build-web.mjs && npx cap sync android && cd android && gradlew.bat assembleDebug --no-daemon && copy /Y app\\build\\outputs\\apk\\debug\\app-debug.apk ..\\..\\Gather-in-One.apk"
   },
   "dependencies": {
     "@capacitor-community/file-opener": "^7.0.1",

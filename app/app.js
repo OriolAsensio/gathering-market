@@ -129,7 +129,7 @@ async function collectionsSheet() {
       <div class="item ${c.id === cid ? "on" : ""}" data-cid="${c.id}">
         <div class="item-main"><div class="item-title">${c.id === cid ? ico("check") : ""}${esc(c.name)}</div>
           <div class="item-meta">${plural(c.cards, "carta", "cartas")}</div></div>
-        ${c.id !== 1 && !c.kind ? `<button class="btn" data-del="${c.id}" aria-label="Borrar ${esc(c.name)}">${ico("trash")}</button>` : ""}
+        ${c.id !== 1 && !c.kind ? `<button class="btn" data-del="${c.id}" aria-label="${t("Borrar")}: ${esc(c.name)}">${ico("trash")}</button>` : ""}
       </div>`).join("")}</div>`);
   const use = (id) => { cid = id; store("cid", String(id)); closeSheet(); refresh(); };
   body.querySelectorAll("[data-cid]").forEach((el) => (el.onclick = (e) => { if (!e.target.closest("[data-del]")) use(+el.dataset.cid); }));
@@ -2251,7 +2251,7 @@ async function priceChart(box, q) {
   const row = (label, k) => (k < 0 ? "" : `<tr><td>${label}</td><td>${short(h.days[k])}</td><td>${euro(h.eur[k])}</td><td class="${last >= h.eur[k] ? "up" : "down"}">${k === n - 1 ? "" : change(h.eur[k])}</td></tr>`);
   const spike = Math.abs(jump) >= 0.15;
   box.innerHTML = `<div class="pchart"><div class="pchart-head"><b>${euro(last)}</b><span class="${last >= first ? "up" : "down"}">${change(first)} desde el ${short(h.days[0])}</span><span class="sub">${esc(h.set)}</span></div>
-    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Precio de ${esc(h.name)}">
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${t("Precio")}: ${esc(h.name)}">
       <polygon points="${x(0)},${H - 14} ${line} ${x(n - 1)},${H - 14}" fill="var(--gold)" opacity=".15"/>
       <polyline points="${line}" fill="none" stroke="var(--gold)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
       ${spike ? `<circle cx="${x(jumpAt)}" cy="${y(h.eur[jumpAt])}" r="4" fill="${jump > 0 ? "#6bbf59" : "#e0675f"}"/>` : ""}
@@ -2474,7 +2474,7 @@ async function startScan() {
   document.documentElement.classList.add("lock");
   status("Preparando el lector…");
   (nativeOcr() && !NON_LATIN.has(scanLang()[0]) ? Promise.resolve()
-    : Promise.all([getWorker(scanLang()[1], `title:${scanLang()[1]}`, 6), getWorker("eng", "bottom", 6), getWorker(scanLang()[1], `whole:${scanLang()[1]}`, 11)]))
+    : Promise.all([getWorker(scanLang()[1], `title:${scanLang()[1]}`, 6), getWorker("eng", "bottom", 6), getWorker(scanLang()[1])]))
     .then(() => status(canFocus(S.stream) ? "Apunta a la carta (no hace falta encajarla en el marco) · toca para enfocar"
       : "Esta cámara no enfoca: prueba «Cámara» o «Foto» (usa el enfoque del móvil)")).catch((e) => status(e.message));
   setupCameraControls(video);
@@ -2651,7 +2651,9 @@ function grabFrame() {
   const { v, x, y, w, h } = r;
   return {
     whole: toCanvas(v, 0, 0, v.videoWidth, v.videoHeight, 960),
-    title: toCanvas(v, x + w * 0.02, y + h * 0.01, w * 0.9, h * 0.14, 700, true),
+    // El tercio de arriba del marco, no solo la franja del título: así lee el nombre aunque la carta no encaje justo en el marco
+    // (más pequeña o movida). Prueba con 4 cartas: la franja fina no leía nada con la carta al 75 %; el tercio, casi siempre.
+    title: toCanvas(v, x, y, w, h * 0.32, 900, true),
     bottom: toCanvas(v, x, y + h * 0.84, w * 0.72, h * 0.16, 560, true),
   };
 }
@@ -2704,7 +2706,8 @@ async function scanTick() {
       lines = await nativeLines(ocr).then((l) => { S.nativeErr = 0; return l; })
         .catch((e) => { if (++S.nativeErr >= 3) S.noNative = true; console.warn("Lector nativo:", e); return []; });
     } else if (S.n % 3 === 0) {
-      const r = await Promise.race([getWorker(wc, `whole:${wc}`, 11).then((w) => w.recognize(strips.whole)), timeout]);
+      // Toda la imagen con la segmentación automática (psm 3): con cartas sueltas por la imagen acierta más que psm 11
+      const r = await Promise.race([getWorker(wc).then((w) => w.recognize(strips.whole)), timeout]);
       lines = ocrLines(r.data, strips.whole);
     } else {
       lines = await Promise.race([getWorker(wc, `title:${wc}`, 6).then((w) => readStrips(w, strips)), timeout]);
@@ -2984,10 +2987,18 @@ $("#scan-input").onchange = async (e) => {
     <div class="hint">Preparando el lector (la primera vez tarda un poco)…</div>`);
   try {
     const [lang, code] = scanLang();
-    const worker = await getWorker(code);
     const canvas = await prepareImage(file);
-    const { data } = await worker.recognize(canvas);
-    const matches = await api("/api/match", { lines: ocrLines(data, canvas), lang });
+    let lines;
+    const ocr = !NON_LATIN.has(lang) && nativeOcr();
+    if (ocr) {  // en el APK, el lector nativo (ML Kit): mucho más rápido que Tesseract
+      const ls = ((await ocr.read({ image: canvas.toDataURL("image/jpeg", 0.9) })).lines || []).filter((l) => l.text?.trim());
+      const top = Math.min(...ls.map((l) => l.y ?? 0)), bottom = Math.max(...ls.map((l) => (l.y ?? 0) + (l.h ?? 0)));
+      lines = ls.map((l) => ({ text: l.text.trim(), y: ((l.y ?? 0) - top) / Math.max(1, bottom - top) }));
+    } else {
+      const { data } = await (await getWorker(code)).recognize(canvas);
+      lines = ocrLines(data, canvas);
+    }
+    const matches = await api("/api/match", { lines, lang });
     if (!matches.length) throw new Error("No he reconocido el nombre");
     addSheet(matches);
   } catch (err) {
@@ -3351,6 +3362,10 @@ function creditsSheet() {
   const link = (url, text) => `<a href="${url}" target="_blank" rel="noopener">${text}</a>`;
   const item = (title, text) => `<div class="item"><div class="item-main"><div class="item-title">${title}</div><div class="item-meta">${text}</div></div></div>`;
   openSheet(`<h3>Créditos</h3>
+    <h2>Gather in One</h2><div class="list">
+      ${item(link("https://www.instagram.com/csstudioss/", "CS Studios"), "Diseñador principal.")}
+    </div>
+    <div class="hint">Gratis, sin anuncios ni compras: hecha por un jugador para la comunidad.</div>
     <h2>Iconos</h2><div class="list">
       ${item(link("https://www.flaticon.com/", "Flaticon"), "Iconos de la app (seguir, sinergias, predicciones, colecciones, alteradas, trofeo, subidas y bajadas, meta, carpetas, imágenes…) de www.flaticon.com.")}
     </div>
@@ -3436,7 +3451,7 @@ async function syncRunner() {
   if (!Runner) return;
   const tx = {};
   for (const k of ["Sube", "Baja", "suben", "bajan", "en tu colección", "Una carta tuya", "Ha bajado de tu precio objetivo"]) tx[k] = t(k);
-  try { await Runner.sync({ ...(await Engine.call("/api/watchids")), pack: window.GM_CONFIG?.packUrl || "", t: tx }); }
+  try { await Runner.sync({ ...(await Engine.call("/api/watchids")), pack: window.GM_CONFIG?.packUrl || "", t: tx, lang: LANG }); }
   catch { /* sin tarea en segundo plano (navegador o APK antiguo) */ }
 }
 
@@ -3471,7 +3486,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && !N
 function notifyLocal(e) {
   const LN = window.Capacitor?.Plugins?.LocalNotifications;
   if (!LN) return;
-  LN.schedule({ notifications: [{ id: Math.floor(Math.random() * 2 ** 31), title: String(e.title).replace(/^\p{Extended_Pictographic}️?\s*/u, ""), body: e.body || "" }] }).catch(() => {});  // sin emojis
+  LN.schedule({ notifications: [{ id: Math.floor(Math.random() * 2 ** 31), title: trLoose(String(e.title).replace(/^\p{Extended_Pictographic}️?\s*/u, "")), body: e.body ? trLoose(e.body) : "" }] }).catch(() => {});  // sin emojis, en el idioma de la app
 }
 
 

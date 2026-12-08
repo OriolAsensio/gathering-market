@@ -43,7 +43,7 @@ $env:GM_PACK_URL = "https://<usuario>.github.io/<repositorio>/"   # paquete diar
 npm run apk
 ```
 
-El APK queda en `Gathering-Market.apk` (en la carpeta del proyecto). Para instalarlo:
+El APK queda en `Gather-in-One.apk` (en la carpeta del proyecto). Para instalarlo:
 pásalo al móvil (cable, Drive, Telegram…), ábrelo y permite "instalar apps de origen desconocido"
 para esa app cuando Android lo pida.
 

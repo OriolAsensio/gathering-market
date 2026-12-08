@@ -1,4 +1,4 @@
-package app.gatheringmarket;
+package app.gatherinone;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -33,7 +33,6 @@ public class AlertsPlugin extends Plugin {
 
     @Override
     public void load() {
-        WorkManager.getInstance(getContext()).cancelUniqueWork("app.gatheringmarket.prices");  // la tarea del plugin viejo (ya no está en el APK)
         schedule(getContext());
     }
 

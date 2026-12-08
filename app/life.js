@@ -142,7 +142,7 @@ const Life = (() => {
           <div class="lf-extra">${chips(pl, i)}${scuteChip(pl, i)}<button class="lf-ctr add" data-who="${i}" aria-label="Contadores">${ico("plus2")}</button></div>
           ${game.cmdOn && n > 1 ? `<div class="lf-cmdrow">${game.players.map((o, j) => (j === i ? "" : openCtr === `${i}:cmd${j}`
             ? `<span class="lf-cmdopen" style="--c:${o.color}"><button data-ck="cmd${j}" data-ci="${i}" data-cd="-1" aria-label="Quitar uno">−</button><i class="lf-cmdb" style="--c:${o.color};${o.img ? `background-image:url('${o.img}')` : ""}"><b>${pl.cmd[j] || 0}</b></i><button data-ck="cmd${j}" data-ci="${i}" data-cd="1" aria-label="Sumar uno">+</button></span>`
-            : `<button class="lf-cmdb ${(pl.cmd[j] || 0) >= 15 ? "hot" : ""}" data-ci="${i}" data-cj="${j}" style="--c:${o.color};${o.img ? `background-image:url('${o.img}')` : ""}" aria-label="Daño de comandante de ${esc(o.name)}"><b>${pl.cmd[j] || 0}</b></button>`)).join("")}</div>` : ""}
+            : `<button class="lf-cmdb ${(pl.cmd[j] || 0) >= 15 ? "hot" : ""}" data-ci="${i}" data-cj="${j}" style="--c:${o.color};${o.img ? `background-image:url('${o.img}')` : ""}" aria-label="${t("Daño de comandante")}: ${esc(o.name)}"><b>${pl.cmd[j] || 0}</b></button>`)).join("")}</div>` : ""}
           </div>
           ${dead ? `<div class="lf-skull ${fresh.has(i) ? "pop" : ""}">${ico("skull")}</div>` : ""}
           <div class="lf-flash"></div>

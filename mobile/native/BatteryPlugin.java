@@ -1,4 +1,4 @@
-package app.gatheringmarket;
+package app.gatherinone;
 
 import android.content.Context;
 import android.content.Intent;

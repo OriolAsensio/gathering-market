@@ -1,4 +1,4 @@
-package app.gatheringmarket;
+package app.gatherinone;
 
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;

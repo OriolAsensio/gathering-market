@@ -15,6 +15,9 @@ const LANG = (() => {
 
 const EXACT = [
   // Añadidos 2026-11-25: orden de cartas y textos que faltaban
+  ["Mira el top 8 en Mazos → Torneos.", "See the top 8 in Decks → Tournaments.", "Mira el top 8 a Baralles → Tornejos."],
+  ["Diseñador principal.", "Lead designer.", "Dissenyador principal."],
+  ["Gratis, sin anuncios ni compras: hecha por un jugador para la comunidad.", "Free, with no ads or purchases: made by a player for the community.", "Gratuïta, sense anuncis ni compres: feta per un jugador per a la comunitat."],
   ["Sube", "Up", "Puja"],
   ["Baja", "Down", "Baixa"],
   ["suben", "up", "pugen"],
@@ -1189,6 +1192,8 @@ const THEME_WORDS = [
 
 // Frases con datos. Se aplican en orden sobre cada texto (los nombres de cartas se conservan).
 const RULES = [
+  [/ · Tienes el (\d+)%$/, " · You own $1%", " · Tens el $1%"], [/ · sin lista$/, " · no list", " · sense llista"],
+  [/^(📈 )?(.+) se dispara ([+-]\d+%)$/, (m) => `${m[1] || ""}${m[2]} spikes ${m[3]}`, (m) => `${m[1] || ""}${m[2]} es dispara ${m[3]}`],
   [/^Ejemplos de (.+?)( \(\d+\))?$/, "$1 examples$2", "Exemples de $1$2"],
   [/^Mazo de ejemplo · (.+)$/, "Example deck · $1", "Baralla d'exemple · $1"],
   [/^Para (.+) la carta base tiene que ser una criatura legendaria\. He montado un mazo de (\d+) cartas con (.+) igualmente\.$/, "For $1 the base card must be a legendary creature. I built a $2-card deck with $3 anyway.", "Per a $1 la carta base ha de ser una criatura llegendària. He muntat una baralla de $2 cartes amb $3 igualment."],
@@ -1220,8 +1225,8 @@ const RULES = [
   [/^Mis mazos \((\d+)\)$/, "My decks ($1)", "Les meves baralles ($1)"],
   [/^Meta de (.+?)( \(\d+\))?$/, (m) => `${m[1] === "Estándar" ? "Standard" : m[1]} meta${m[2] || ""}`, (m) => `Meta ${m[1] === "Estándar" ? "d'Estàndard" : `de ${m[1]}`}${m[2] || ""}`],
   [/^🏆 ¡Colección completa: (.+)!$/, "🏆 Set complete: $1!", "🏆 Col·lecció completa: $1!"],
-  [/^¿Quitar 1 copia de (\d+) cartas? \(vendidas, perdidas…\)\?$/, (m) => `Remove 1 copy of ${m[1]} card${m[1] === "1" ? "" : "s"} (sold, lost…)?`, (m) => `Treure 1 còpia de ${m[1]} carta${m[1] === "1" ? "" : "es"} (venudes, perdudes…)?`],
-  [/^¿Quitar (\d+) cartas? de la carpeta \(vendidas, perdidas…\)\?$/, (m) => `Remove ${m[1]} card${m[1] === "1" ? "" : "s"} from the binder (sold, lost…)?`, (m) => `Treure ${m[1]} carta${m[1] === "1" ? "" : "es"} de la carpeta (venudes, perdudes…)?`],
+  [/^¿Quitar 1 copia de (\d+) cartas? \(vendidas, perdidas…\)\?$/, (m) => `Remove 1 copy of ${m[1]} card${m[1] === "1" ? "" : "s"} (sold, lost…)?`, (m) => `Treure 1 còpia de ${m[1]} carte${m[1] === "1" ? "a" : "s"} (venudes, perdudes…)?`],
+  [/^¿Quitar (\d+) cartas? de la carpeta \(vendidas, perdidas…\)\?$/, (m) => `Remove ${m[1]} card${m[1] === "1" ? "" : "s"} from the binder (sold, lost…)?`, (m) => `Treure ${m[1]} carte${m[1] === "1" ? "a" : "s"} de la carpeta (venudes, perdudes…)?`],
   [/^(\d+) cartas? quitadas?$/, (m) => `${m[1]} card${m[1] === "1" ? "" : "s"} removed`, (m) => (m[1] === "1" ? "1 carta treta" : `${m[1]} cartes tretes`)],
   [/^(.+): quitada$/, "$1: removed", "$1: treta"], [/^(.+): ✓ la tienes$/, "$1: ✓ you have it", "$1: ✓ la tens"],
   [/^¿Quitar (.+) de tu carpeta\? \(×(\d+)\)$/, "Remove $1 from your binder? (×$2)", "Treure $1 de la teva carpeta? (×$2)"],
@@ -1419,7 +1424,7 @@ const RULES = [
   [/^Del (\S+) al (\S+)\. Cardmarket no publica cuántas copias se venden, así que aquí están las que más demanda tienen: suben esta semana \(sin bajar ayer\) y se juegan mucho en el meta de algún formato o en Commander\.$/,
     "From $1 to $2. Cardmarket doesn't publish how many copies sell, so here are the ones in highest demand: rising this week (not falling yesterday) and heavily played in some format's meta or in Commander.",
     "Del $1 al $2. Cardmarket no publica quantes còpies es venen, així que aquí hi ha les que tenen més demanda: pugen aquesta setmana (sense baixar ahir) i es juguen molt al meta d'algun format o a Commander."],
-  [/^en (\d+) mazos? del meta \((.+)\)$/, (m) => `in ${m[1]} meta deck${m[1] === "1" ? "" : "s"} (${m[2]})`, (m) => `en ${m[1]} baralla${m[1] === "1" ? "" : "es"} del meta (${m[2]})`],
+  [/^en (\d+) mazos? del meta \((.+)\)$/, (m) => `in ${m[1]} meta deck${m[1] === "1" ? "" : "s"} (${m[2]})`, (m) => `a ${m[1]} baralle${m[1] === "1" ? "a" : "s"} del meta (${m[2]})`],
   [/^Tienes (\d+)( · tu mazo usa (\d+))? · sobran (\d+)$/, (m) => `You have ${m[1]}${m[2] ? ` · your deck uses ${m[3]}` : ""} · ${m[4]} extra`, (m) => `En tens ${m[1]}${m[2] ? ` · la baralla en fa servir ${m[3]}` : ""} · en sobren ${m[4]}`],
   [/^(.+) c\/u$/, "$1 each", "$1 c/u"],
   [/^(.+): lo que pagaría una tienda o un jugador de torneo \(para ellos (la firma|el alter) cuenta como carta tocada, como SP o HP\)\.$/,
@@ -1443,7 +1448,7 @@ const RULES = [
   [/^Aún no hay mazos rogue de (.+)$/, "No rogue $1 decks yet", "Encara no hi ha baralles rogue de $1"],
   [/^Hoja (\d+) \(detrás\)$/, "Page $1 (back)", "Full $1 (darrere)"],
   [/^Para probar \((\d+)\)$/, "To test ($1)", "Per provar ($1)"], [/^Mis mazos \((\d+)\)$/, "My decks ($1)", "Les meves baralles ($1)"],
-  [/^(\d+) mazos?$/, (m) => `${m[1]} deck${m[1] === "1" ? "" : "s"}`, (m) => `${m[1]} baralla${m[1] === "1" ? "" : "es"}`],
+  [/^(\d+) mazos?$/, (m) => `${m[1]} deck${m[1] === "1" ? "" : "s"}`, (m) => `${m[1]} baralle${m[1] === "1" ? "a" : "s"}`],
   [/^Combos de este mazo \((\d+)\)$/, "Combos in this deck ($1)", "Combos d'aquesta baralla ($1)"],
   [/^Ver cómo queda \((\d+) cartas?, (\d+) hojas?\)$/, "Preview ($1 cards, $2 pages)", "Veure com queda ($1 cartes, $2 fulls)"],
   [/^En la última hoja quedan (\d+) huecos?: busca cartas arriba para aprovecharla\.$/, "The last page has $1 empty slot(s): search cards above to fill it.", "A l'últim full queden $1 forats: cerca cartes a dalt per aprofitar-lo."],

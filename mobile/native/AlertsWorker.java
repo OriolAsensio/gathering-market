@@ -1,4 +1,4 @@
-package app.gatheringmarket;
+package app.gatherinone;
 
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -78,7 +78,12 @@ public class AlertsWorker extends Worker {
             }
             fresh.sort((a, b) -> Long.compare(a.optLong("id"), b.optLong("id")));
             if (last > 0) for (JSONObject e : fresh.subList(Math.max(0, fresh.size() - 6), fresh.size()))
-                say(c, clean(e.optString("title")), e.optString("body", ""));
+            {
+                // en el idioma de la app si el paquete trae la traducción (pipeline/translate_events.mjs)
+                JSONObject t = e.optJSONObject("t");
+                JSONArray tl = t == null ? null : t.optJSONArray(cfg.optString("lang", "es"));
+                say(c, clean(tl != null ? tl.optString(0) : e.optString("title")), tl != null ? tl.optString(1) : e.optString("body", ""));
+            }
             ed.putLong("lastEvent", top).putString("lastLive", live).apply();
         }
         // Cambio de fuente de precios: se empieza de cero sin avisar
