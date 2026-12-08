@@ -65,8 +65,10 @@ const Life = (() => {
     const body = openSheet(`<div class="lf-ask"><div class="lf-ask-ico">${ico("heart")}</div><h3>¿Iniciar una nueva partida?</h3>
       <div class="sub">${game.players.length} jugadores · ${game.start} vidas</div>
       <div class="row-btns"><button class="btn" id="lf-no">No, seguir la de antes</button><button class="btn primary" id="lf-yes">Sí, nueva partida</button></div></div>`);
-    $("#lf-yes", body).onclick = () => { closeSheet(); newGame(); paint(); sfx.pick(); };
-    $("#lf-no", body).onclick = () => { closeSheet(); };
+    // Cerrar la pregunta (X, atrás, tocar fuera) es no querer jugar: se vuelve a la pantalla de antes
+    closeSheet.after = () => { leave(); location.hash = store("lastTab") || "collection"; };
+    $("#lf-yes", body).onclick = () => { closeSheet.after = null; closeSheet(); newGame(); paint(); sfx.pick(); };
+    $("#lf-no", body).onclick = () => { closeSheet.after = null; closeSheet(); };
   }
 
   // ---- la mesa

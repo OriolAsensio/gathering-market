@@ -2342,7 +2342,7 @@ async function alertSettings(box) {
   box.querySelectorAll("[data-pct]").forEach((b) => (b.onclick = () => save({ pct: +b.dataset.pct })));
   box.querySelectorAll("[data-min]").forEach((b) => (b.onclick = () => save({ min: +b.dataset.min })));
   // Última revisión en segundo plano: así se ve si Android deja correr la tarea y qué ha mirado
-  if (Runner) Runner.dispatchEvent({ label: "app.gatheringmarket.prices", event: "status", details: {} }).then((s) => {
+  if (Runner) Runner.status().then((s) => {
     const el = $("#al-status", box);
     if (!el) return;
     if (!s?.at) { el.textContent = "El móvil aún no ha revisado los precios en segundo plano. Si en un día sigue así, Android está parando la tarea: mira los ajustes de abajo."; return; }
@@ -2352,8 +2352,7 @@ async function alertSettings(box) {
   }).catch(() => {});
   $("#al-test", box)?.addEventListener("click", async () => {
     await Native.LocalNotifications?.requestPermissions().catch(() => {});
-    await Native.BackgroundRunner?.requestPermissions({ apis: ["notifications"] }).catch(() => {});
-    try { await Runner.dispatchEvent({ label: "app.gatheringmarket.prices", event: "testNotify", details: {} }); toast("Mira las notificaciones del móvil"); }
+    try { await Runner.test({ title: t("Avisos activados"), body: t("Así te llegará cuando una carta tuya suba o baje.") }); toast("Mira las notificaciones del móvil"); }
     catch { notifyLocal({ title: "Avisos activados", body: "Así te llegará cuando una carta tuya suba o baje." }); }
   });
 }
@@ -3397,12 +3396,11 @@ if (Native) {
     else Native.App.exitApp();
   });
   Native.LocalNotifications?.requestPermissions().catch(() => {});
-  Native.BackgroundRunner?.requestPermissions({ apis: ["notifications"] }).catch(() => {});
   Native.App?.addListener("pause", syncRunner);  // al salir de la app, la lista de cartas al día
 }
 
-// Tarea en segundo plano (mobile/runners/background.js): avisa de tus cartas aunque la app esté cerrada.
-const Runner = Native?.BackgroundRunner || null;
+// Tarea en segundo plano nativa (mobile/native/AlertsWorker.java, cada ~15 min): avisa de tus cartas aunque la app esté cerrada.
+const Runner = Native ? Native.Alerts || window.Capacitor.registerPlugin?.("Alerts") : null;
 // Batería sin restricciones: sin esto, Android (y sobre todo Samsung) duerme la app y los avisos solo llegan al abrirla
 const Battery = Native ? Native.Battery || window.Capacitor.registerPlugin?.("Battery") : null;
 async function batteryBox(box) {
@@ -3431,7 +3429,9 @@ async function askBatteryOnce() {
 }
 async function syncRunner() {
   if (!Runner) return;
-  try { await Runner.dispatchEvent({ label: "app.gatheringmarket.prices", event: "syncCollection", details: await Engine.call("/api/watchids") }); }
+  const tx = {};
+  for (const k of ["Sube", "Baja", "suben", "bajan", "en tu colección", "Una carta tuya", "Ha bajado de tu precio objetivo"]) tx[k] = t(k);
+  try { await Runner.sync({ ...(await Engine.call("/api/watchids")), pack: window.GM_CONFIG?.packUrl || "", t: tx }); }
   catch { /* sin tarea en segundo plano (navegador o APK antiguo) */ }
 }
 
@@ -3439,7 +3439,7 @@ async function syncRunner() {
 // o volver a la app: así llegan aunque Android no deje correr la tarea en segundo plano. La primera vez solo se marca dónde vamos.
 async function notifyNewEvents() {
   try {
-    const st = Runner ? await Runner.dispatchEvent({ label: "app.gatheringmarket.prices", event: "status", details: {} }).catch(() => null) : null;
+    const st = Runner ? await Runner.status().catch(() => null) : null;
     let last = Math.max(+(store("notifiedEvent") || 0), +(st?.lastEvent || 0));
     const ev = (await api("/api/events")).filter((e) => +e.id && e.kind !== "price" && e.kind !== "wish");
     const top = Math.max(0, ...ev.map((e) => +e.id));

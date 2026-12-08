@@ -593,8 +593,9 @@ body.immersive header.top { display: none; }
 .lf-life { font: 800 clamp(64px, 19vmin, 150px)/1 var(--display); pointer-events: none; font-variant-numeric: tabular-nums; margin: 4px 0; }
 .lf-life.bump { animation: lf-bump .22s ease-out; }
 @keyframes lf-bump { 40% { transform: scale(1.12); } }
-.lf-delta { position: absolute; top: 18%; font: 700 26px var(--display); pointer-events: none; padding: 2px 12px; border-radius: 999px; background: rgba(0,0,0,.4); animation: lf-pop .25s ease-out; }
-.lf-delta.up { color: #8dffa0; } .lf-delta.down { color: #ff8f8f; }
+/* El +3 / -3 sale encima del botón que tocas (+ a la derecha, - a la izquierda), por delante del nombre */
+.lf-delta { position: absolute; top: 50%; transform: translateY(calc(-100% - 34px)); z-index: 3; font: 700 24px var(--display); pointer-events: none; padding: 2px 10px; border-radius: 999px; background: rgba(0,0,0,.55); animation: lf-fade .2s ease-out; }
+.lf-delta.up { color: #8dffa0; right: 6px; } .lf-delta.down { color: #ff8f8f; left: 6px; }
 @keyframes lf-pop { from { transform: translateY(8px) scale(.8); opacity: 0; } }
 .lf-extra { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; align-items: center; margin-top: 4px; position: relative; z-index: 2; }
 .lf-ctr { display: inline-flex; align-items: center; gap: 4px; min-height: 38px; padding: 4px 12px; border-radius: 999px; border: 0; background: rgba(0,0,0,.5); color: #fff; font: 700 18px var(--display); text-shadow: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
