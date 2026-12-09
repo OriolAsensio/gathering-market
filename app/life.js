@@ -134,7 +134,7 @@ const Life = (() => {
         <div class="lf-in" style="background-color:${pl.color};${bg}">
           <button class="lf-tap up" data-i="${i}" data-d="1" aria-label="Más una vida"><span>+</span></button>
           <button class="lf-tap down" data-i="${i}" data-d="-1" aria-label="Menos una vida"><span>−</span></button>
-          <div class="lf-delta ${pl.delta > 0 ? "up" : "down"}" id="lf-delta-${i}" style="animation:none" ${pl.delta ? "" : "hidden"}>${pl.delta > 0 ? "+" : ""}${pl.delta}</div>
+          <div class="lf-delta ${pl.delta > 0 ? "up" : "down"}" id="lf-delta-${i}" style="animation:none" ${pl.delta && timers.has(i) ? "" : "hidden"}>${pl.delta > 0 ? "+" : ""}${pl.delta}</div>
           <div class="lf-body">
           <div class="lf-tokens">${game.monarch === i ? `<span class="tok monarch" title="Monarca">${ico("crown")}<i>Monarca</i></span>` : ""}${game.initiative === i ? `<span class="tok init" title="Iniciativa">${ico("sword")}<i>Iniciativa</i></span>` : ""}${pl.blessing ? `<span class="tok bless" title="Bendición de la ciudad">${ico("sparkle")}<i>Bendición</i></span>` : ""}${pl.immortal ? `<span class="tok immortal" title="No muere">${ico("heart")}<i>No muere</i></span>` : ""}</div>
           <button class="lf-name" data-who="${i}">${esc(pl.name)}</button>
@@ -266,6 +266,10 @@ const Life = (() => {
     const stop = () => { clearTimeout(hold); clearInterval(hold); hold = null; };
     b.onpointerdown = (e) => {
       e.preventDefault(); held = false; stop();
+      // si la mesa se redibuja mientras mantienes (p. ej. alguien muere), este botón desaparece y no le llega el soltar:
+      // se para igual al soltar en cualquier sitio
+      document.addEventListener("pointerup", stop, { once: true });
+      document.addEventListener("pointercancel", stop, { once: true });
       hold = setTimeout(() => { held = true; change(i, d * 10); hold = setInterval(() => change(i, d * 10), 450); }, 420);
     };
     b.onpointerup = () => { if (hold && !held) change(i, d); stop(); };
@@ -274,6 +278,7 @@ const Life = (() => {
   }
   function change(i, d) {
     const pl = game.players[i], was = pl.life, wasDead = isDead(pl);
+    if (!timers.has(i)) pl.delta = 0;  // empieza a contar de cero (no lo que quedó guardado)
     pl.life += d; pl.delta += d;
     const lifeEl = $(`#lf-life-${i}`, el), deltaEl = $(`#lf-delta-${i}`, el), seat = lifeEl.closest(".lf-in");
     lifeEl.textContent = pl.life;
@@ -286,7 +291,8 @@ const Life = (() => {
     if (wasDead !== isDead(pl) && !isDead(pl)) setTimeout(paint, 50);
     void was;
     clearTimeout(timers.get(i));
-    timers.set(i, setTimeout(() => { pl.delta = 0; deltaEl.hidden = true; save("lifeGame", game); }, 2000));  // el "-3" se junta y luego se va
+    // el del momento, no deltaEl: si la mesa se ha redibujado entretanto, el número se quedaba fijo
+    timers.set(i, setTimeout(() => { pl.delta = 0; timers.delete(i); const d2 = el && $(`#lf-delta-${i}`, el); if (d2) d2.hidden = true; save("lifeGame", game); }, 2000));  // el "-3" se junta y luego se va
     save("lifeGame", game);
   }
 

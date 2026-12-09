@@ -101,6 +101,20 @@ def save_deck(conn, deck_id, a, m, force=False):
     return True
 
 
+def recent(d, years=2):
+    """'14/03/19' (dd/mm/aa de MTGTop8) de los últimos `years` años. Si no se entiende la fecha, cuenta como reciente."""
+    m = re.match(r"(\d\d)/(\d\d)/(\d\d)$", d.strip())
+    if not m:
+        return True
+    try:
+        return (date.today() - date(2000 + int(m.group(3)), int(m.group(2)), int(m.group(1)))).days <= 365 * years
+    except ValueError:
+        return True
+
+
+assert recent("01/01/20") is False and recent("xx") is True
+
+
 def scrape(conn, today, f, archetypes, code=None):
     """Guarda la foto del día de un formato: cuota de cada arquetipo, su mejor lista y unas cuantas más (staples)."""
     saved = 0
@@ -108,7 +122,9 @@ def scrape(conn, today, f, archetypes, code=None):
     for a in archetypes:
         html = get(f"archetype?a={a['id']}&meta={a['meta']}&f={f}")
         # La lista con mejor puesto ("1" gana a "3-4"); a igualdad, la más reciente (la primera).
-        rows = list(deck_re(f).finditer(html))
+        # Formatos con poca actividad en MTGTop8 (Canadian Highlander, Explorer…) devolvían listas de hace años: fuera las de
+        # más de 2 años
+        rows = [r for r in deck_re(f).finditer(html) if recent(r.group(6))]
         m = min(rows, key=lambda r: int(re.match(r"\d+", r.group(5)).group() if re.match(r"\d+", r.group(5)) else 999),
                 default=None)
         if not m:
@@ -204,10 +220,10 @@ def scrape_events(conn, today, f, top, code):
 def main():
     conn = connect()
     today = date.today().isoformat()
-    # "2 meses" da cuotas más estables pero oculta arquetipos pequeños que sí salen en "2 semanas":
-    # se unen ambos (cuota de 2 meses si existe) y las listas se buscan siempre en 2 meses.
+    # La cuota es la de las 2 últimas semanas (el meta de ahora, como lo ven los jugadores); los arquetipos que solo salen
+    # en "2 meses" se mantienen con esa cuota. Las listas se buscan siempre en 2 meses (más donde elegir).
     found, others = {}, {}
-    for meta in ("299", str(META)):
+    for meta in (str(META), "299"):
         for a in parse_archetypes(get(f"format?f=PAU&meta={meta}")):
             (others if a["name"].startswith("Other") else found)[a["id"]] = dict(a, meta=str(META))
     archetypes = sorted(found.values(), key=lambda a: a["share"], reverse=True)

@@ -125,6 +125,24 @@ public class AlertsWorker extends Worker {
                 }
             }
             ed.putString("base", base.toString()).apply();
+        } else if (!sameCards && own != null && own.length() > 0) {
+            // Han salido cartas nuevas (pasa casi cada día) y las posiciones de prices.json ya no valen hasta abrir la app:
+            // entonces, los cambios de un día para otro de changes.json, que van por id de carta.
+            // shortcut: aquí no se cuenta la subida poco a poco ni la lista de deseos; vuelve a contar al abrir la app
+            JSONObject ch = new JSONObject(get(pack + "changes.json?d=" + day)).optJSONObject("c");
+            JSONObject base = new JSONObject(p.getString("base", "{}"));
+            for (int i = 0; ch != null && i < own.length(); i++) {
+                String k = own.getJSONArray(i).getString(0);
+                JSONArray v = ch.optJSONArray(k);
+                if (v == null) continue;
+                long old = v.getLong(0), now = v.getLong(1), diff = Math.abs(now - old);
+                if (old > 0 && diff >= min && diff * 100 / old >= pct) {
+                    hits.add(new long[]{old, now});
+                    hitNames.add(names.optString(k, tr("Una carta tuya")));
+                    base.put(k, now);
+                }
+            }
+            ed.putString("base", base.toString()).apply();
         }
         if (!hits.isEmpty()) {
             if (hits.size() <= 3) {

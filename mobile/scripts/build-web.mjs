@@ -61,6 +61,9 @@ if (existsSync(join(mobile, "android", "app"))) {
   const mf = readFileSync(manifest, "utf8");
   if (!mf.includes(perm)) writeFileSync(manifest, mf.replace('<uses-permission android:name="android.permission.INTERNET" />', `<uses-permission android:name="android.permission.INTERNET" />
     ${perm}`));
+  // Android anterior al 15: con el teclado abierto, la web se encoge (en el 15 lo hace MainActivity)
+  const mf2 = readFileSync(manifest, "utf8");
+  if (!mf2.includes("windowSoftInputMode")) writeFileSync(manifest, mf2.replace('android:launchMode="singleTask"', 'android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"'));
   const gradle = join(mobile, "android", "app", "build.gradle");
   for (const dep of ['implementation "com.google.mlkit:text-recognition:16.0.1"', 'implementation "androidx.work:work-runtime:2.9.1"']) {
     const g = readFileSync(gradle, "utf8");

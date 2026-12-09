@@ -922,3 +922,14 @@ svg.ico.svg { background: none !important; -webkit-mask: none !important; mask: 
 .c3d-btns { display: flex; gap: 10px; }
 .view3d-btn { display: flex; margin: -2px auto 8px; }
 #web-btn { text-decoration: none; } #web-btn[hidden] { display: none; }
+
+/* Vidas (2026-12-09): borde fino del color de cada jugador (se ve de quién es cada icono de daño de comandante),
+   + y − más grandes, y círculos de daño de comandante más grandes */
+.lf-in { box-shadow: inset 0 0 0 3px var(--c); }
+.lf-tap { font-size: 60px; color: rgba(255,255,255,.45); }
+.lf-delta { transform: translateY(calc(-100% - 44px)); }
+.lf-cmdb { width: 56px; height: 56px; }
+.lf-cmdb b { font-size: 20px; }
+.lf-table.n4 .lf-cmdb { width: 50px; height: 50px; }
+.lf-table.n5 .lf-cmdb, .lf-table.n6 .lf-cmdb { width: 42px; height: 42px; }
+.lf-table.n5 .lf-cmdb b, .lf-table.n6 .lf-cmdb b { font-size: 16px; }

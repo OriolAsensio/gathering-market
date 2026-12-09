@@ -83,6 +83,8 @@ function closeSheet() {
   const after = closeSheet.after; closeSheet.after = null; after?.();  // una ventana que necesita saber que se ha cerrado
 }
 $("#sheet-close").onclick = closeSheet;
+// Al escribir en una ventana, el campo se queda a la vista cuando sale el teclado (la ventana se encoge al abrirlo)
+$("#sheet").addEventListener("focusin", (e) => { if (e.target.matches("input, textarea")) setTimeout(() => e.target.scrollIntoView({ block: "center", behavior: "smooth" }), 350); });
 $("#sheet-back").onclick = sheetBack;
 // Deslizar la ventana hacia abajo desde arriba: volver a la anterior (o cerrar si no hay)
 (() => {
@@ -2355,7 +2357,13 @@ async function alertSettings(box) {
   }).catch(() => {});
   $("#al-test", box)?.addEventListener("click", async () => {
     await Native.LocalNotifications?.requestPermissions().catch(() => {});
-    try { await Runner.test({ title: t("Avisos activados"), body: t("Así te llegará cuando una carta tuya suba o baje.") }); toast("Mira las notificaciones del móvil"); }
+    try {
+      await Runner.test({ title: t("Avisos activados"), body: t("Así te llegará cuando una carta tuya suba o baje.") });
+      // y una revisión en segundo plano ahora mismo: en unos segundos se ve abajo si Android la deja correr
+      await syncRunner(); Runner.runNow?.().catch(() => {});
+      setTimeout(() => $("#al-status") && alertSettings(box), 9000);
+      toast("Mira las notificaciones del móvil");
+    }
     catch { notifyLocal({ title: "Avisos activados", body: "Así te llegará cuando una carta tuya suba o baje." }); }
   });
 }
@@ -3426,9 +3434,15 @@ const Battery = Native ? Native.Battery || window.Capacitor.registerPlugin?.("Ba
 async function batteryBox(box) {
   if (!box || !Battery) return;
   const s = await Battery.status().catch(() => null);
-  if (!s || s.unrestricted) { box.innerHTML = ""; return; }
-  box.innerHTML = `<div class="warn">${ico("bell")}<b>Los avisos solo te llegan al abrir la app.</b> Android la duerme para ahorrar batería.
-    <button class="btn primary block" id="bat-go" style="margin-top:8px">Permitir avisos con la app cerrada</button></div>`;
+  // Xiaomi, Huawei, Oppo, Vivo…: además del ahorro de batería tienen su «inicio automático», que también para los avisos
+  const oem = /xiaomi|redmi|poco|huawei|honor|oppo|realme|oneplus|vivo|iqoo|asus/i.test(s?.maker || "");
+  if (!s || (s.unrestricted && !oem)) { box.innerHTML = ""; return; }
+  box.innerHTML = `${s.unrestricted ? "" : `<div class="warn">${ico("bell")}<b>Los avisos solo te llegan al abrir la app.</b> Android la duerme para ahorrar batería.
+    <button class="btn primary block" id="bat-go" style="margin-top:8px">Permitir avisos con la app cerrada</button></div>`}
+    ${oem ? `<div class="hint">En tu móvil (${esc(s.maker)}) activa también el «Inicio automático» de Gather in One: sin él, el sistema cierra la revisión de avisos.
+    <button class="btn block" id="bat-auto" style="margin-top:6px">Abrir el inicio automático</button></div>` : ""}`;
+  $("#bat-auto", box)?.addEventListener("click", () => Battery.autostart?.().catch(() => {}));
+  if (s.unrestricted) return;
   $("#bat-go", box).onclick = async () => {
     await Battery.request().catch(() => {});
     // al volver de la ventana del sistema, se mira otra vez

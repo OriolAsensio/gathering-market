@@ -33,6 +33,39 @@ public class BatteryPlugin extends Plugin {
         call.resolve(r);
     }
 
+    /**
+     * Xiaomi, Huawei, Oppo, Vivo… además tienen su «inicio automático»: sin él cierran la tarea de los avisos aunque la
+     * batería no tenga restricciones. Abre esa pantalla (cada marca la tiene en otro sitio) o, si no, los ajustes de la app.
+     */
+    @PluginMethod
+    public void autostart(PluginCall call) {
+        String[][] screens = {
+            {"com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"},
+            {"com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"},
+            {"com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity"},
+            {"com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity"},
+            {"com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity"},
+            {"com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"},
+            {"com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.BgStartUpManager"},
+            {"com.oneplus.security", "com.oneplus.security.chainlaunch.view.ChainLaunchAppListActivity"},
+            {"com.asus.mobilemanager", "com.asus.mobilemanager.autostart.AutoStartActivity"},
+        };
+        for (String[] s : screens) {
+            try {
+                Intent i = new Intent().setComponent(new android.content.ComponentName(s[0], s[1])).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(i);
+                call.resolve();
+                return;
+            } catch (Exception ignored) { /* esta marca no */ }
+        }
+        try {
+            Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getContext().getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+        } catch (Exception ignored) { /* sin ajustes */ }
+        call.resolve();
+    }
+
     @PluginMethod
     public void request(PluginCall call) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) { call.resolve(); return; }

@@ -15,6 +15,7 @@ const LANG = (() => {
 
 const EXACT = [
   // Añadidos 2026-11-25: orden de cartas y textos que faltaban
+  ["Abrir el inicio automático", "Open auto-start settings", "Obrir l'inici automàtic"],
   ["Mira el top 8 en Mazos → Torneos.", "See the top 8 in Decks → Tournaments.", "Mira el top 8 a Baralles → Tornejos."],
   ["Diseñador principal.", "Lead designer.", "Dissenyador principal."],
   ["Gratis, sin anuncios ni compras: hecha por un jugador para la comunidad.", "Free, with no ads or purchases: made by a player for the community.", "Gratuïta, sense anuncis ni compres: feta per un jugador per a la comunitat."],
@@ -1192,6 +1193,7 @@ const THEME_WORDS = [
 
 // Frases con datos. Se aplican en orden sobre cada texto (los nombres de cartas se conservan).
 const RULES = [
+  [/^En tu móvil \((.+)\) activa también el «Inicio automático» de Gather in One: sin él, el sistema cierra la revisión de avisos\.$/, "On your phone ($1) also turn on Gather in One's «Auto-start»: without it, the system stops the alert check.", "Al teu mòbil ($1) activa també l'«Inici automàtic» de Gather in One: sense ell, el sistema tanca la revisió d'avisos."],
   [/ · Tienes el (\d+)%$/, " · You own $1%", " · Tens el $1%"], [/ · sin lista$/, " · no list", " · sense llista"],
   [/^(📈 )?(.+) se dispara ([+-]\d+%)$/, (m) => `${m[1] || ""}${m[2]} spikes ${m[3]}`, (m) => `${m[1] || ""}${m[2]} es dispara ${m[3]}`],
   [/^Ejemplos de (.+?)( \(\d+\))?$/, "$1 examples$2", "Exemples de $1$2"],
