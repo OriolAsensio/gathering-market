@@ -125,6 +125,27 @@ def base_number(num: str) -> str:
 assert base_number("1535★") == "1535" and base_number("12a") == "12a"
 
 
+# Foils especiales: en Cardmarket son una carta aparte (y en Scryfall, su propia impresión). Nombre que se enseña.
+FOIL_KINDS = {"fracturefoil": "Fracture Foil", "rainbowfoil": "Rainbow Foil", "surgefoil": "Surge Foil", "galaxyfoil": "Galaxy Foil",
+              "textured": "Textured Foil", "halofoil": "Halo Foil", "confettifoil": "Confetti Foil", "doublerainbow": "Double Rainbow Foil",
+              "oilslick": "Oil Slick Foil", "stepandcompleat": "Step-and-Compleat Foil", "neonink": "Neon Ink Foil", "gilded": "Gilded Foil",
+              "serialized": "Serialized", "ripplefoil": "Ripple Foil", "raisedfoil": "Raised Foil", "manafoil": "Mana Foil",
+              "dragonscalefoil": "Dragonscale Foil", "silverfoil": "Silver Foil", "cosmicfoil": "Cosmic Foil", "invisibleink": "Invisible Ink Foil",
+              "firstplacefoil": "First Place Foil", "chocobotrackfoil": "Chocobo Track Foil", "singularityfoil": "Singularity Foil"}
+
+
+def foil_kind(c: dict) -> str:
+    for t in c.get("promo_types") or []:
+        if t in FOIL_KINDS:
+            return FOIL_KINDS[t]
+        if t.endswith("foil"):  # los nuevos que vayan saliendo
+            return t[:-4].replace("-", " ").title() + " Foil"
+    return "Etched Foil" if (c.get("finishes") or []) == ["etched"] else ""
+
+
+assert foil_kind({"promo_types": ["fracturefoil"]}) == "Fracture Foil" and foil_kind({"finishes": ["etched"]}) == "Etched Foil"
+
+
 def load_guide():
     try:
         return {x["idProduct"]: x for x in fetch_json(PRICE_GUIDE)["priceGuides"]}
@@ -141,6 +162,8 @@ def main(force: bool = False):
     conn = connect()
     # (se repite si faltan las legalidades de los formatos: columna nueva del 2026-11-25)
     missing_legal = conn.execute("SELECT 1 FROM cards WHERE legal IS NULL OR legal = '' LIMIT 1").fetchone()
+    conn.execute("CREATE TABLE IF NOT EXISTS card_foil (card_id TEXT PRIMARY KEY, kind TEXT)")
+    missing_legal = missing_legal or not conn.execute("SELECT 1 FROM card_foil LIMIT 1").fetchone()  # tabla nueva (2026-12-14): llenarla ya
     if not force and not missing_legal and conn.execute("SELECT 1 FROM ingests WHERE day = ?", (day,)).fetchone():
         print(f"El día {day} ya está guardado. Usa --force para repetirlo.")
         return
@@ -154,7 +177,7 @@ def main(force: bool = False):
     card_batch, price_batch = [], []
     # Impresiones sin precio en euros (p. ej. Secret Lair «1535★», solo foil: Cardmarket la vende dentro del producto de la
     # normal y Scryfall no le da euros). Se estiman al final: 1) la misma carta de la colección en Cardmarket; 2) dólares.
-    cm_of, no_eur = {}, []
+    cm_of, no_eur, foils = {}, [], []
 
     def flush():
         conn.executemany(
@@ -186,6 +209,9 @@ def main(force: bool = False):
             eur_foil = market_avg(g, True) if g and p.get("eur_foil") else p.get("eur_foil")
             row = (c["id"], day, cents(eur or p.get("eur")), cents(eur_foil or p.get("eur_foil")),
                    cents(p.get("usd")), cents(p.get("usd_foil")))
+            fk = foil_kind(c)
+            if fk:
+                foils.append((c["id"], fk))
             key = (c["set"], c["name"], base_number(c.get("collector_number")))
             if c.get("cardmarket_id") and key not in cm_of:
                 cm_of[key] = c["cardmarket_id"]
@@ -197,6 +223,10 @@ def main(force: bool = False):
             if len(card_batch) >= 5000:
                 flush()
         flush()
+
+        conn.execute("DELETE FROM card_foil")
+        conn.executemany("INSERT OR REPLACE INTO card_foil VALUES (?,?)", foils)
+        print(f"Foils especiales: {len(foils)} impresiones (fracture, rainbow, etched…).")
 
         # Precios estimados (la app los marca con «≈»)
         conn.execute("CREATE TABLE IF NOT EXISTS price_est (card_id TEXT PRIMARY KEY, day TEXT, src TEXT)")

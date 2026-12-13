@@ -629,7 +629,7 @@ views.collection = async () => {
     v.querySelectorAll("#col-pip button").forEach((b) => (b.onclick = () => { store("colPip", pip === b.dataset.pip ? "" : b.dataset.pip); draw(); }));
     const page = sortCards(shown.filter((c) => pipOk(c, pip)), by).slice(0, limit);
     const list = mode === "grid" ? `<div class="grid">${page.map((c) => tile(c, (c.foil || c.alter || c.lang !== "en" ? `<span class="num-tag">${[c.lang !== "en" ? esc(c.lang.toUpperCase()) : "", c.foil ? "Foil" : "", c.alter ? ico("alter") : ""].filter(Boolean).join(" ")}</span>` : "")
-      + (c.proxy ? `<span class="proxy-tag">PROXY${c.proxy < c.qty ? ` ×${c.proxy}` : ""}</span>` : ""))).join("")}</div>`
+      + (c.proxy ? `<span class="proxy-tag">PROXY${c.proxy < c.qty ? ` ×${c.proxy}` : ""}</span>` : "") + (c.fk ? `<span class="fk-tag">${esc(c.fk)}</span>` : ""))).join("")}</div>`
       : `<div class="list">${page.map((c) => `
       <button class="item" data-row="${esc(c.key)}">
         <img class="thumb" loading="lazy" src="${esc(c.image)}" alt="">
@@ -714,7 +714,7 @@ const CARD_LANG_NAMES = { en: "Inglés", es: "Español", fr: "Francés", de: "Al
 function cardSheet(c) {
   const body = openSheet(`
     <h3>${esc(c.name)}</h3>
-    <div class="sub">${esc(c.set_name)} · #${esc(c.number)} ${c.foil ? "· Foil" : ""}</div>
+    <div class="sub">${esc(c.set_name)} · #${esc(c.number)} ${c.foil ? "· Foil" : ""}${c.fk ? ` <span class="chip gold">${esc(c.fk)}</span>` : ""}</div>
     <img class="card-big" src="${esc(c.image)}" alt="${esc(c.name)}">
     <div class="stats">
       <div class="stat"><b>${c.est && c.eur != null ? "≈ " : ""}${euro(c.eur)}</b><span>Precio unidad</span></div>
@@ -838,7 +838,7 @@ async function addSheet(candidates, opts = {}) {
       ${cands.length > 1 ? `<div class="hint">¿Cuál es? Toca la correcta:</div><div class="candidates">${cands.map((x, i) => `
         <button class="cand ${i === ci ? "on" : ""}" data-ci="${i}"><img src="${esc(x.printings[0]?.image)}" alt=""><span>${esc(x.name)}</span></button>`).join("")}</div>` : ""}
       ${opts.compact ? "" : `<img class="card-big" src="${esc(p.image)}" alt="${esc(c.name)}">`}
-      <div class="field"><label>Arte y edición: ${esc(p.set_name)} #${esc(p.number)} (${c.printings.length} versiones)</label>${artStrip(c.printings, p.id)}</div>
+      <div class="field"><label>Arte y edición: ${esc(p.set_name)} #${esc(p.number)}${p.fk ? ` · ${esc(p.fk)}` : ""} (${c.printings.length} versiones)</label>${artStrip(c.printings, p.id)}</div>
       <div class="big-togs"><button class="big-tog ${foil ? "on" : ""}" id="add-foil" aria-pressed="${foil}">${ico("sparkle")}Foil</button>
         <button class="big-tog ${proxy ? "on" : ""}" id="add-proxy" aria-pressed="${proxy}">${ico("file")}Proxy</button>
         <div class="stepper"><button data-q="-1">−</button><b class="num">${qty}</b><button data-q="1">+</button></div></div>
@@ -857,7 +857,7 @@ async function addSheet(candidates, opts = {}) {
       </div>`;
     $(".art.on", body)?.scrollIntoView({ inline: "center", block: "nearest" });
     body.querySelectorAll("[data-ci]").forEach((b) => (b.onclick = () => { ci = +b.dataset.ci; pid = defaultPrint(cands[ci]); draw(); }));
-    body.querySelectorAll("[data-pid]").forEach((b) => (b.onclick = () => { pid = b.dataset.pid; draw(); }));
+    body.querySelectorAll("[data-pid]").forEach((b) => (b.onclick = () => { pid = b.dataset.pid; const np = c.printings.find((x) => x.id === pid); if (np?.fk) foil = true; draw(); }));
     $("#add-foil", body).onclick = () => { foil = !foil; draw(); };
     $("#add-proxy", body).onclick = () => { proxy = !proxy; draw(); };
     body.querySelectorAll("[data-alt]").forEach((b) => (b.onclick = () => { alter = b.dataset.alt; draw(); }));

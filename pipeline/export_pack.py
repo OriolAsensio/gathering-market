@@ -84,6 +84,9 @@ def main(out=None):
 
     # --- Cartas: una entrada por nombre (o) y una por impresión (p) que apunta a su nombre.
     oracle, o_index, printings = [], {}, []
+    # Tipo de foil especial de cada impresión (ingest_prices.py): "Fracture Foil", "Etched Foil"… (7.º campo de "p")
+    foil_kind = dict(conn.execute("SELECT card_id, kind FROM card_foil")) \
+        if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'card_foil'").fetchone() else {}
     rows = conn.execute(f"""
         SELECT id, name, front_name, set_code, collector_number, rarity, variant, type_line, mana_cost,
                cmc, color_identity, oracle_text, pauper, edhrec_rank, released_at, reserved, commander, standard,
@@ -102,7 +105,7 @@ def main(out=None):
         if legal and front in o_index:  # legalidades: la más permisiva de todas sus impresiones (por formato)
             cur = oracle[o_index[front]][12] or "0" * len(legal)
             oracle[o_index[front]][12] = "".join(max(x, y, key=lambda c: {"1": 3, "3": 2, "2": 1}.get(c, 0)) for x, y in zip(cur.ljust(len(legal), "0"), legal))
-        printings.append([cid, o_index[front], set_code, number, RARITY.get(rarity, "c"), variant or 0])
+        printings.append([cid, o_index[front], set_code, number, RARITY.get(rarity, "c"), variant or 0, foil_kind.get(cid, "")])
     p_index = {p[0]: i for i, p in enumerate(printings)}
     cards_text = dump(out / "cards.json", {"o": oracle, "p": printings})
     cards_version = hashlib.sha1(cards_text.encode()).hexdigest()[:12]

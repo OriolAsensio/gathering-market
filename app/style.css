@@ -954,3 +954,7 @@ svg.ico.svg { background: none !important; -webkit-mask: none !important; mask: 
   padding: 8px 8px 8px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--gold); box-shadow: var(--shadow); color: var(--gold); }
 #ota-bar span { flex: 1; font-weight: 600; }
 #ota-bar .ico { width: 20px; height: 20px; margin: 0; }
+/* Foil especial (Fracture, Rainbow, Etched…): cartelito como el de proxy, en dorado */
+.fk-tag { position: absolute; top: 62%; left: 50%; transform: translate(-50%, -50%) rotate(-12deg); padding: 3px 9px; border-radius: 6px; max-width: 92%;
+  overflow: hidden; text-overflow: ellipsis; background: rgba(40, 28, 8, .9); color: var(--gold); font: 700 12px var(--display); letter-spacing: .06em;
+  border: 2px solid color-mix(in srgb, var(--gold) 60%, transparent); pointer-events: none; white-space: nowrap; text-transform: uppercase; }

@@ -639,7 +639,7 @@ const Engine = (() => {
     const [id, oi, set, number, r, variant] = P[pi];
     const s = SETS.get(set);
     return { id, name: O[oi][0], set, set_name: s ? s.name : set.toUpperCase(), number, rarity: RARITY[r], image: img(id), variant: !!variant,
-      released: s ? s.released : null, eur: eur(PR.eur[pi]), eur_foil: eur(PR.eur_foil[pi]), est: isEst(pi), pauper: PAUPER[O[oi][6]] };
+      released: s ? s.released : null, eur: eur(PR.eur[pi]), eur_foil: eur(PR.eur_foil[pi]), est: isEst(pi), fk: P[pi][6] || "", pauper: PAUPER[O[oi][6]] };
   }
   function printings({ name }) {
     const oi = oByNorm.get(norm(name || ""));
@@ -654,7 +654,7 @@ const Engine = (() => {
       const r = printingRow(pi);
       const o = O[P[pi][1]];
       return { row_id: `${r.id}|${foil ? 1 : 0}`, id: r.id, name: r.name, set: r.set, set_name: r.set_name, number: r.number,
-        rarity: r.rarity, image: r.image, qty, foil, eur: eur(priceOf(pi, foil)), est: isEst(pi), pauper: r.pauper, type: o[1], colors: o[4] || "",
+        rarity: r.rarity, image: r.image, qty, foil, eur: eur(priceOf(pi, foil)), est: isEst(pi), fk: P[pi][6] || "", pauper: r.pauper, type: o[1], colors: o[4] || "",
         decks: used.get(norm(o[0])) || [], alter: alterOf(id, `${r.id}|${foil ? 1 : 0}`, eur(priceOf(pi, foil)), qty),
         proxy: proxyOf(id, `${r.id}|${foil ? 1 : 0}`, qty), proxy_collect: !user.proxyNoSet?.[id]?.[`${r.id}|${foil ? 1 : 0}`],
         lang: langOf(id, `${r.id}|${foil ? 1 : 0}`), lang_name: CARD_LANGS[langOf(id, `${r.id}|${foil ? 1 : 0}`)],
