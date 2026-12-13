@@ -125,8 +125,12 @@ def main(out=None):
         cols[1].append(ef)
         for i, n in enumerate((1, 7, 30)):
             cols[2 + i].append(back[n].get(p[0], (None, None))[0])
+    # Precios estimados (ingest_prices.py: sin euros en Scryfall): posiciones en "p"; la app los marca con «≈»
+    est_ids = {r[0] for r in conn.execute("SELECT card_id FROM price_est WHERE day = ?", (day,))} \
+        if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'price_est'").fetchone() else set()
     dump(out / "prices.json", {"day": day, "cards_version": cards_version, "days": days,
-                               "eur": cols[0], "eur_foil": cols[1], "d1": cols[2], "d7": cols[3], "d30": cols[4]})
+                               "eur": cols[0], "eur_foil": cols[1], "d1": cols[2], "d7": cols[3], "d30": cols[4],
+                               "est": [i for i, p in enumerate(printings) if p[0] in est_ids]})
 
     # --- Historial para la gráfica de cada carta: 256 ficheros pequeños (la app baja solo el de la carta que abres).
     #     Precio normal en céntimos alineado con "days"; solo impresiones que alguna vez valieron 0,10 € o más.
@@ -149,6 +153,8 @@ def main(out=None):
         for i, suffix in ((0, ""), (1, "f")):
             a, b = o[i], n[i]
             # (céntimos que se multiplican por 10 de golpe suelen ser un error del precio medio de Cardmarket: no se avisa)
+            if p[0] in est_ids:
+                continue  # estimados (dólares al cambio del día): no avisar de sus movimientos
             if a and b and a >= 10 and not (b > a * 10 and a < 100) and abs(b - a) >= 50 and abs(b - a) / a >= 0.10:
                 changes[p[0] + suffix] = [a, b]
     if days[1] and days[1] < price_since(conn) <= day:

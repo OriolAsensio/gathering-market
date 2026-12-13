@@ -100,6 +100,31 @@ def market_avg(g, foil=False):
     return None
 
 
+ECB = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
+
+
+def usd_per_eur():
+    """Cambio del día del Banco Central Europeo (dólares por euro); si no responde, uno aproximado."""
+    import re
+    try:
+        req = urllib.request.Request(ECB, headers={"User-Agent": HEADERS["User-Agent"]})
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            m = re.search(rb"currency='USD' rate='([\d.]+)'", resp.read())
+        return float(m.group(1))
+    except Exception as e:  # noqa: BLE001
+        print(f"Cambio del BCE no disponible ({e}): 1,10 $/€.")
+        return 1.10
+
+
+def base_number(num: str) -> str:
+    """'1535★' -> '1535': la misma carta en otra versión (foil arcoíris, †…) lleva un símbolo detrás del número."""
+    import re
+    return re.sub(r"[^0-9A-Za-z-]+$", "", num or "")
+
+
+assert base_number("1535★") == "1535" and base_number("12a") == "12a"
+
+
 def load_guide():
     try:
         return {x["idProduct"]: x for x in fetch_json(PRICE_GUIDE)["priceGuides"]}
@@ -127,6 +152,9 @@ def main(force: bool = False):
     print(f"Descargando {url} ({bulk['compressed_size'] // 1_000_000} MB comprimido)...")
     cards = priced = 0
     card_batch, price_batch = [], []
+    # Impresiones sin precio en euros (p. ej. Secret Lair «1535★», solo foil: Cardmarket la vende dentro del producto de la
+    # normal y Scryfall no le da euros). Se estiman al final: 1) la misma carta de la colección en Cardmarket; 2) dólares.
+    cm_of, no_eur = {}, []
 
     def flush():
         conn.executemany(
@@ -158,12 +186,35 @@ def main(force: bool = False):
             eur_foil = market_avg(g, True) if g and p.get("eur_foil") else p.get("eur_foil")
             row = (c["id"], day, cents(eur or p.get("eur")), cents(eur_foil or p.get("eur_foil")),
                    cents(p.get("usd")), cents(p.get("usd_foil")))
+            key = (c["set"], c["name"], base_number(c.get("collector_number")))
+            if c.get("cardmarket_id") and key not in cm_of:
+                cm_of[key] = c["cardmarket_id"]
+            if row[2] is None and row[3] is None and not c.get("digital"):
+                no_eur.append((c["id"], key, c.get("finishes") or [], row[4], row[5] or cents(p.get("usd_etched"))))  # grabadas (etched): como foil
             if any(v is not None for v in row[2:]):
                 priced += 1
                 price_batch.append(row)
             if len(card_batch) >= 5000:
                 flush()
         flush()
+
+        # Precios estimados (la app los marca con «≈»)
+        conn.execute("CREATE TABLE IF NOT EXISTS price_est (card_id TEXT PRIMARY KEY, day TEXT, src TEXT)")
+        rate, est = usd_per_eur(), []
+        for cid, key, finishes, usd, usd_foil in no_eur:
+            foil_only = "nonfoil" not in finishes
+            g = guide.get(cm_of.get(key)) if guide else None
+            v = market_avg(g, foil_only) if g else None
+            src = "cardmarket"
+            if not v and (usd_foil if foil_only else usd):
+                v, src = (usd_foil if foil_only else usd) / 100 / rate, "usd"
+            if v:
+                eur_c = cents(v)
+                est.append((cid, day, None if foil_only else eur_c, eur_c if foil_only else None, usd, usd_foil, src))
+        conn.executemany("INSERT OR REPLACE INTO prices VALUES (?,?,?,?,?,?)", [r[:6] for r in est])
+        conn.executemany("INSERT OR REPLACE INTO price_est VALUES (?,?,?)", [(r[0], r[1], r[6]) for r in est])
+        print(f"Precios estimados: {sum(r[6] == 'cardmarket' for r in est)} con la misma carta de Cardmarket, "
+              f"{sum(r[6] == 'usd' for r in est)} desde dólares ({rate} $/€), de {len(no_eur)} sin euros.")
 
         # Baneos, restricciones y desbaneos en cada formato (solo si ya teníamos el estado anterior).
         if before:

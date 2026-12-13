@@ -15,6 +15,7 @@ const LANG = (() => {
 
 const EXACT = [
   // Añadidos 2026-11-25: orden de cartas y textos que faltaban
+  ["Precio estimado: Cardmarket no vende esta versión aparte. Sale de la misma carta en Cardmarket o, si no, de su precio en dólares al cambio del día.", "Estimated price: Cardmarket doesn't sell this version separately. It comes from the same card on Cardmarket or, failing that, from its dollar price at today's exchange rate.", "Preu estimat: Cardmarket no ven aquesta versió a part. Surt de la mateixa carta a Cardmarket o, si no, del seu preu en dòlars al canvi del dia."],
   ["Hay una versión nueva", "There's a new version", "Hi ha una versió nova"],
   ["Actualizar", "Update", "Actualitzar"],
   ["Actualizando…", "Updating…", "Actualitzant…"],

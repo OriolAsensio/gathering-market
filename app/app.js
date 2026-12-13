@@ -717,10 +717,11 @@ function cardSheet(c) {
     <div class="sub">${esc(c.set_name)} · #${esc(c.number)} ${c.foil ? "· Foil" : ""}</div>
     <img class="card-big" src="${esc(c.image)}" alt="${esc(c.name)}">
     <div class="stats">
-      <div class="stat"><b>${euro(c.eur)}</b><span>Precio unidad</span></div>
+      <div class="stat"><b>${c.est && c.eur != null ? "≈ " : ""}${euro(c.eur)}</b><span>Precio unidad</span></div>
       <div class="stat"><b>${c.qty}</b><span>Copias</span></div>
-      <div class="stat"><b>${euro((c.eur || 0) * c.qty)}</b><span>Total</span></div>
+      <div class="stat"><b>${c.est && c.eur != null ? "≈ " : ""}${euro((c.eur || 0) * c.qty)}</b><span>Total</span></div>
     </div>
+    ${c.est && c.eur != null ? `<div class="hint">Precio estimado: Cardmarket no vende esta versión aparte. Sale de la misma carta en Cardmarket o, si no, de su precio en dólares al cambio del día.</div>` : ""}
     <div id="price-chart"></div>
     <div id="card-extra"></div>
     ${/basic land/i.test(c.type || "") ? "" : `<button class="btn block" id="build-from" style="margin-top:12px">${ico("plus")}Crear un mazo con esta carta${/legendary.*creature/i.test(c.type || "") ? " (o de Commander)" : ""}</button>`}
@@ -845,7 +846,7 @@ async function addSheet(candidates, opts = {}) {
         .map(([k, n]) => `<button class="big-tog ${alter === k ? "on" : ""}" data-alt="${k}" aria-pressed="${alter === k}">${n}</button>`).join("")}</div></div>
       <div class="field" style="flex-direction:row;align-items:center;gap:8px"><label for="add-lang">Idioma de la carta</label>
         <select class="lang-sel" id="add-lang">${Object.entries(CARD_LANG_NAMES).map(([k, n]) => `<option value="${k}" ${k === lang ? "selected" : ""}>${n}</option>`).join("")}</select></div>
-      <div class="stats"><div class="stat"><b>${euro(foil ? p.eur_foil : p.eur)}</b><span>Precio unidad</span></div>
+      <div class="stats"><div class="stat"><b>${p.est && (foil ? p.eur_foil : p.eur) != null ? "≈ " : ""}${euro(foil ? p.eur_foil : p.eur)}</b><span>Precio unidad</span></div>
         <div class="stat"><b>${euro((foil ? p.eur_foil : p.eur) * qty || null)}</b><span>Total</span></div>
         <div class="stat"><b>${p.pauper === "legal" ? "Sí" : p.pauper === "banned" ? "Ban" : "No"}</b><span>Legal Pauper</span></div></div>
       ${added.length ? `<div class="warn">${ico("check")}Añadidas: ${added.map(esc).join(" · ")}<br>Elige otro arte o foil y vuelve a pulsar Añadir, o pulsa Listo.</div>` : ""}
