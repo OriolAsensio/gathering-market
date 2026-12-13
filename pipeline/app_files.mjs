@@ -41,6 +41,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   if (!site) throw new Error("Uso: node pipeline/app_files.mjs <carpeta de la web>");
   const files = appFiles();
   const size = files.reduce((n, f) => n + statSync(join(site, f)).size, 0);
-  writeFileSync(join(site, "app-files.json"), JSON.stringify({ version: appVersion(), size, files }));
+  // sizes: lo que pesa cada archivo publicado; la app comprueba que lo descargado pesa eso antes de pasarse a la versión nueva
+  const sizes = Object.fromEntries(files.map((f) => [f, statSync(join(site, f)).size]));
+  writeFileSync(join(site, "app-files.json"), JSON.stringify({ version: appVersion(), size, files, sizes }));
   console.log(`app-files.json: versión ${appVersion()}, ${files.length} archivos, ${(size / 1e6).toFixed(1)} MB`);
 }

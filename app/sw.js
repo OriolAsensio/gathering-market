@@ -7,13 +7,21 @@ const CACHE = "gio-app";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
-const save = (req, res) => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); } return res; };
+// Nunca se guarda una respuesta vacía: un día GitHub sirvió app.js con 0 bytes y, guardado para siempre, la app no abría
+const good = async (res) => !!res && res.ok && (await res.clone().blob()).size > 0;
+const save = (req, res) => { const copy = res.clone(); good(copy).then((ok) => ok && caches.open(CACHE).then((c) => c.put(req, copy))).catch(() => {}); return res; };
+// Si llega vacía (de la red o de la caché del navegador), se pide otra vez sin caché
+const fresh = async (req) => { const res = await fetch(req); return (await good(res)) ? res : fetch(req, { cache: "reload" }); };
 
 self.addEventListener("fetch", (e) => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== location.origin || url.pathname.endsWith(".json")) return;
   if (url.searchParams.has("v")) {
-    e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => save(req, res))));
+    e.respondWith((async () => {
+      const hit = await caches.match(req);
+      if (hit && (await good(hit))) return hit;
+      return save(req, await fresh(req));
+    })());
     return;
   }
   if (/\/(fonts|icons|mana|print-assets)\//.test(url.pathname)) {

@@ -3590,9 +3590,16 @@ async function checkAppUpdate(manual = false) {
       let n = 0;
       for (const f of info.files) {
         msg(`${++n} de ${info.files.length}`);
-        const res = await fetch(`${root}${f}?v=${info.version}`);
-        if (!res.ok) throw new Error(`${f}: ${res.status}`);
-        await FS.writeFile({ path: `${base}/${f}`, data: await b64(await res.blob()), directory: "DATA", recursive: true });
+        // Cada archivo tiene que pesar lo publicado (un día llegó app.js vacío y la app no abría): si no, se reintenta sin caché
+        let blob = null;
+        for (const opt of [{}, { cache: "reload" }]) {
+          const res = await fetch(`${root}${f}?v=${info.version}`, opt);
+          if (!res.ok) continue;
+          const b = await res.blob();
+          if (b.size > 0 && (info.sizes?.[f] == null || b.size === info.sizes[f])) { blob = b; break; }
+        }
+        if (!blob) throw new Error(`${f}: descarga incompleta`);
+        await FS.writeFile({ path: `${base}/${f}`, data: await b64(blob), directory: "DATA", recursive: true });
       }
       // config.js propio del APK: el paquete de datos desde internet y el lector del escáner desde su web (no van en la descarga)
       const cfg = { packUrl: window.GM_CONFIG.packUrl, appVersion: info.version };

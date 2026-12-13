@@ -20,6 +20,16 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(OcrPlugin.class);  // lector de texto nativo del escáner
         registerPlugin(BatteryPlugin.class);  // avisos con la app cerrada: permiso de batería sin restricciones
         registerPlugin(AlertsPlugin.class);  // avisos con la app cerrada (WorkManager)
+        // Versión de la app bajada de la web (ota/<versión>): si está rota (falta app.js o está vacío), se vuelve a la del APK.
+        // Sin esto, una descarga mala dejaba la app en blanco y ni siquiera podía actualizarse.
+        android.content.SharedPreferences wp = getSharedPreferences(com.getcapacitor.plugin.WebView.WEBVIEW_PREFS_NAME, MODE_PRIVATE);
+        String ota = wp.getString(com.getcapacitor.plugin.WebView.CAP_SERVER_PATH, null);
+        if (ota != null && !ota.isEmpty()) {
+            java.io.File dir = new java.io.File(ota);
+            for (String f : new String[]{"index.html", "config.js", "i18n.js", "engine.js", "app.js", "play.js", "life.js", "print.js", "guides.js", "supabase.js", "style.css"}) {
+                if (new java.io.File(dir, f).length() == 0) { wp.edit().remove(com.getcapacitor.plugin.WebView.CAP_SERVER_PATH).apply(); break; }
+            }
+        }
         super.onCreate(savedInstanceState);
         View wv = getBridge().getWebView();
         // Android 15 (de borde a borde): sitio para las barras del sistema (lo que hacía Capacitor), sin el teclado
