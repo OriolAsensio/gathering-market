@@ -83,8 +83,32 @@ function closeSheet() {
   const after = closeSheet.after; closeSheet.after = null; after?.();  // una ventana que necesita saber que se ha cerrado
 }
 $("#sheet-close").onclick = closeSheet;
+// Buscadores: una X al final para borrar lo escrito de un toque (sobre todo en el móvil)
+const CLEARABLE = "#gs-q, #col-filter, #set-q, #set-cq, #b-addq, #seed-q, #w-q, #syn-q, [data-find], #scan-manual, #pr-q, #pc-q";
+function addClear(inp) {
+  if (inp.parentElement?.classList.contains("search-wrap")) return;
+  const wrap = document.createElement("span");
+  wrap.className = "search-wrap";
+  if (inp.style.marginTop) { wrap.style.marginTop = inp.style.marginTop; inp.style.marginTop = ""; }
+  const had = document.activeElement === inp;  // moverlo le quita el foco: se le devuelve
+  inp.replaceWith(wrap);
+  wrap.append(inp);
+  if (had) inp.focus();
+  const x = Object.assign(document.createElement("button"), { type: "button", className: "search-x", innerHTML: ico("close") });
+  x.setAttribute("aria-label", t("Borrar"));
+  x.hidden = !inp.value;
+  x.onclick = () => { inp.value = ""; inp.dispatchEvent(new Event("input", { bubbles: true })); x.hidden = true; inp.focus(); };
+  inp.addEventListener("input", () => { x.hidden = !inp.value; });
+  wrap.append(x);
+}
+new MutationObserver(() => document.querySelectorAll(CLEARABLE).forEach((i) => i.matches("input") && addClear(i)))
+  .observe(document.body, { childList: true, subtree: true });
 // Al escribir en una ventana, el campo se queda a la vista cuando sale el teclado (la ventana se encoge al abrirlo)
-$("#sheet").addEventListener("focusin", (e) => { if (e.target.matches("input, textarea")) setTimeout(() => e.target.scrollIntoView({ block: "center", behavior: "smooth" }), 350); });
+// (en la ventana y en la página: el buscador de Cartas también quedaba debajo del teclado)
+document.addEventListener("focusin", (e) => {
+  if (!e.target.matches?.("input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea")) return;
+  for (const ms of [350, 800]) setTimeout(() => document.activeElement === e.target && e.target.scrollIntoView({ block: "center", behavior: "smooth" }), ms);
+});
 $("#sheet-back").onclick = sheetBack;
 // Deslizar la ventana hacia abajo desde arriba: volver a la anterior (o cerrar si no hay)
 (() => {
@@ -3344,6 +3368,7 @@ async function boot() {
       $("#boot-bar") && ($("#boot-bar").style.width = `${Math.round((p || 0) * 100)}%`);
     }, { quick: true });  // con lo guardado; los datos nuevos se miran justo después (refreshIfNew)
     setTimeout(refreshIfNew, 1500);
+    setTimeout(checkAppUpdate, 4000);
     // En Android, la tarea en segundo plano ya avisa de los precios: aquí solo lo demás (colecciones que salen hoy…)
     for (const a of r.alerts) if (!(Runner && (a.kind === "price" || a.kind === "wish" || a.kind === "spike"))) notifyLocal(a);  // en Android ya avisa la tarea en segundo plano
     notifyNewEvents();
@@ -3369,7 +3394,7 @@ async function boot() {
 function creditsSheet() {
   const link = (url, text) => `<a href="${url}" target="_blank" rel="noopener">${text}</a>`;
   const item = (title, text) => `<div class="item"><div class="item-main"><div class="item-title">${title}</div><div class="item-meta">${text}</div></div></div>`;
-  openSheet(`<h3>Créditos</h3>
+  const body = openSheet(`<h3>Créditos</h3>
     <h2>Gather in One</h2><div class="list">
       ${item(link("https://www.instagram.com/csstudioss/", "CS Studios"), "Diseñador principal.")}
     </div>
@@ -3390,7 +3415,10 @@ function creditsSheet() {
       ${item(link("https://supabase.com/", "Supabase"), "Cuentas en la nube.")}
       ${item(link("https://fonts.google.com/specimen/Cinzel", "Cinzel"), "y EB Garamond: tipografías.")}
     </div>
+    ${Native ? `<div class="row-btns" style="margin-top:12px"><button class="btn" id="cr-update">${ico("refresh")}Buscar actualización</button></div>
+      <div class="hint">Versión de la app: ${esc(window.GM_CONFIG?.appVersion || "?")}</div>` : ""}
     <div class="hint" style="margin-top:12px">Gather in One es contenido no oficial permitido por la Fan Content Policy de Wizards of the Coast. No está aprobado ni respaldado por Wizards. Partes de los materiales usados son propiedad de Wizards of the Coast. ©Wizards of the Coast LLC.</div>`);
+  $("#cr-update", body)?.addEventListener("click", () => checkAppUpdate(true));
 }
 
 // ---------- resumen del día: al abrir la app (una vez por día de precios), qué cartas tuyas subieron y bajaron ----------
@@ -3482,6 +3510,53 @@ async function notifyNewEvents() {
     syncRunner();
   } catch { /* sin avisos */ }
 }
+// ---------- actualizar la app sin pasar un APK nuevo ----------
+// La web publica app-files.json (pipeline/app_files.mjs): versión y archivos de la app. Si la versión no es la de este APK,
+// se ofrece bajarlos a la memoria del móvil y la app pasa a usarlos (Capacitor: WebView.setServerBasePath). Tus cartas
+// no se tocan (mismo origen). Un APK nuevo instalado encima vuelve a usar sus propios archivos (Capacitor lo hace solo).
+let otaAsked = "";
+async function checkAppUpdate(manual = false) {
+  const FS = Native?.Filesystem, WV = window.Capacitor?.Plugins?.WebView, pack = window.GM_CONFIG?.packUrl;
+  if (!FS || !WV?.setServerBasePath || !pack) return manual && toast("Esta versión no se puede actualizar sola");
+  let info;
+  try { info = await (await fetch(`${pack.replace(/\/?$/, "/")}app-files.json?t=${Date.now()}`)).json(); } catch { return manual && toast("Sin conexión"); }
+  if (!info?.version || !info.files?.length) return;
+  if (info.version === window.GM_CONFIG.appVersion) return manual && toast("Ya tienes la última versión");
+  if (!manual && otaAsked === info.version) return;  // una vez por sesión
+  otaAsked = info.version;
+  const body = openSheet(`<h3>${ico("refresh")}Hay una versión nueva</h3>
+    <div class="hint">Se descarga (${(info.size / 1e6).toFixed(1).replace(".", ",")} MB) y la app se reinicia. Tus cartas, mazos y ajustes no se tocan.</div>
+    <div class="row-btns"><button class="btn" id="ota-no">Ahora no</button><button class="btn primary" id="ota-yes">Actualizar</button></div>`);
+  $("#ota-no", body).onclick = closeSheet;
+  $("#ota-yes", body).onclick = async () => {
+    const msg = (t2) => { body.innerHTML = `<h3>${ico("refresh")}Actualizando…</h3><div class="hint">${t2}</div>`; };
+    const base = `ota/${info.version}`, root = pack.replace(/\/?$/, "/");
+    const b64 = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(blob); });
+    try {
+      // las descargas de otras veces fuera (menos la que se está usando)
+      const old = await FS.readdir({ path: "ota", directory: "DATA" }).catch(() => ({ files: [] }));
+      for (const f of old.files || []) { const n = f.name || f; if (n !== window.GM_CONFIG.appVersion) await FS.rmdir({ path: `ota/${n}`, directory: "DATA", recursive: true }).catch(() => {}); }
+      let n = 0;
+      for (const f of info.files) {
+        msg(`${++n} de ${info.files.length}`);
+        const res = await fetch(`${root}${f}?v=${info.version}`);
+        if (!res.ok) throw new Error(`${f}: ${res.status}`);
+        await FS.writeFile({ path: `${base}/${f}`, data: await b64(await res.blob()), directory: "DATA", recursive: true });
+      }
+      // config.js propio del APK: el paquete de datos desde internet y el lector del escáner desde su web (no van en la descarga)
+      const cfg = { packUrl: window.GM_CONFIG.packUrl, appVersion: info.version };
+      await FS.writeFile({ path: `${base}/config.js`, data: `window.GM_CONFIG = ${JSON.stringify(cfg)};\n`, directory: "DATA", encoding: "utf8", recursive: true });
+      const { uri } = await FS.getUri({ path: base, directory: "DATA" });
+      msg("Reiniciando…");
+      await WV.setServerBasePath({ path: uri.replace(/^file:\/\//, "") });
+      await WV.persistServerBasePath();
+    } catch (e) {
+      body.innerHTML = `<h3>No se ha podido actualizar</h3><div class="hint">${esc(String(e?.message || e))}. Sigues con la versión de antes; prueba más tarde.</div>
+        <div class="row-btns"><button class="btn primary" onclick="closeSheet()">Cerrar</button></div>`;
+    }
+  };
+}
+
 // Volver a la app (sin cerrarla): si se han publicado datos nuevos, se recargan y se avisa
 async function refreshIfNew() {
   if (!(await Engine.needsUpdate())) return;
@@ -3493,7 +3568,7 @@ async function refreshIfNew() {
     toast("Datos actualizados");
   } catch { /* se queda con lo que había */ }
 }
-if (Native) Native.App?.addListener("resume", refreshIfNew);
+if (Native) { Native.App?.addListener("resume", refreshIfNew); Native.App?.addListener("resume", () => checkAppUpdate()); }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !Native) refreshIfNew(); });
 
 // Notificación del sistema (en la app de Android); en el navegador no hace nada.

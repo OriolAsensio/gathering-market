@@ -88,6 +88,8 @@ jobs:
           sed -i -E "s/\"(icon-512\.png|icon\.svg)\"/\"\1?v=$v\"/g" site/manifest.webmanifest
           grep -c "?v=$v" site/index.html
           touch site/.nojekyll
+          # El APK se actualiza solo con estos archivos (sin pasar un APK nuevo): lista y versión de la app
+          node pipeline/app_files.mjs site
 
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5

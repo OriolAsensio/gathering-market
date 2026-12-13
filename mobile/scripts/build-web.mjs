@@ -8,6 +8,7 @@ import { gunzipSync } from "node:zlib";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { appVersion } from "../../pipeline/app_files.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const mobile = join(here, "..");
 const app = join(mobile, "..", "app");
@@ -41,6 +42,7 @@ window.GM_CONFIG = {
   packUrl: ${JSON.stringify(packUrl)},      // paquete diario en internet ("" = solo la copia del APK)
   bundledPackUrl: "pack/",                  // copia que va dentro del APK
   tesseractBase: "vendor/tesseract/",       // lector del escáner, sin internet
+  appVersion: ${JSON.stringify(appVersion())},  // huella de app/: si la web publica otra, la app ofrece actualizarse
 };
 `);
 // Código nativo propio (mobile/android no está en git): lector de texto del escáner (ML Kit), avisos, batería.
