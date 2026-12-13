@@ -3563,8 +3563,18 @@ async function checkAppUpdate(manual = false) {
   try { info = await (await fetch(`${pack.replace(/\/?$/, "/")}app-files.json?t=${Date.now()}`)).json(); } catch { return manual && toast("Sin conexión"); }
   if (!info?.version || !info.files?.length) return;
   if (info.version === window.GM_CONFIG.appVersion) return manual && toast("Ya tienes la última versión");
-  if (!manual && otaAsked === info.version) return;  // una vez por sesión
-  otaAsked = info.version;
+  if (!manual) {
+    // Al abrir: una barra fija arriba (una ventana la tapaba cualquier otra que se abriera a la vez: cuenta, resumen del día…)
+    if (otaAsked === info.version || $("#ota-bar")) return;
+    otaAsked = info.version;
+    const bar = document.createElement("div");
+    bar.id = "ota-bar";
+    bar.innerHTML = `${ico("refresh")}<span>Hay una versión nueva de la app</span><button class="btn primary" id="ota-go">Actualizar</button><button class="icon-btn" id="ota-x" aria-label="Cerrar">${ico("close")}</button>`;
+    document.body.appendChild(bar);
+    $("#ota-x", bar).onclick = () => bar.remove();
+    $("#ota-go", bar).onclick = () => { bar.remove(); checkAppUpdate(true); };
+    return;
+  }
   const body = openSheet(`<h3>${ico("refresh")}Hay una versión nueva</h3>
     <div class="hint">Se descarga (${(info.size / 1e6).toFixed(1).replace(".", ",")} MB) y la app se reinicia. Tus cartas, mazos y ajustes no se tocan.</div>
     <div class="row-btns"><button class="btn" id="ota-no">Ahora no</button><button class="btn primary" id="ota-yes">Actualizar</button></div>`);

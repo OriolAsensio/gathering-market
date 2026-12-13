@@ -15,6 +15,7 @@ const LANG = (() => {
 
 const EXACT = [
   // Añadidos 2026-11-25: orden de cartas y textos que faltaban
+  ["Hay una versión nueva de la app", "There's a new version of the app", "Hi ha una versió nova de l'app"],
   ["Exhibición", "Exhibition", "Exhibició"],
   ["Básico", "Core", "Bàsic"],
   ["Peculiar", "Oddball", "Peculiar"],
