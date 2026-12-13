@@ -1,5 +1,5 @@
 "use strict";
-/* Vidas: contador de vidas a pantalla completa, al estilo de LifeTap. Al entrar: "¿Iniciar una nueva partida?".
+/* Vidas: contador de vidas a pantalla completa, al estilo de LifeTap. Al entrar sigue la partida de antes.
  * En la mesa, una barra pequeña en el centro: ajustes (jugadores, vidas, cómo se reparte la mesa), dados, quién empieza,
  * reiniciar y salir. Tocar el nombre de un jugador: su perfil (nombre, color e imagen: el arte de una carta de Magic, una foto
  * hecha al momento o de la galería) y sus contadores (veneno, daño de comandante, energía, experiencia).
@@ -56,19 +56,10 @@ const Life = (() => {
   // ---- al entrar en la pestaña
   function view() {
     $("#view").innerHTML = `<div class="lf-splash">${ico("heart")}</div>`;
-    // La mesa siempre, y la pregunta encima: así nunca se queda la pantalla vacía (antes, si se abría otra ventana encima, pasaba)
-    const had = !!game;
+    // Se sigue la partida de antes (sin preguntar); una nueva, con «Reiniciar»
     if (!game) newGame();
     if (game.layout === "same") game.layout = "side";  // esa mesa ya no existe
     table();
-    if (!had) return;
-    const body = openSheet(`<div class="lf-ask"><div class="lf-ask-ico">${ico("heart")}</div><h3>¿Iniciar una nueva partida?</h3>
-      <div class="sub">${game.players.length} jugadores · ${game.start} vidas</div>
-      <div class="row-btns"><button class="btn" id="lf-no">No, seguir la de antes</button><button class="btn primary" id="lf-yes">Sí, nueva partida</button></div></div>`);
-    // Cerrar la pregunta (X, atrás, tocar fuera) es no querer jugar: se vuelve a la pantalla de antes
-    closeSheet.after = () => { leave(); location.hash = store("lastTab") || "collection"; };
-    $("#lf-yes", body).onclick = () => { closeSheet.after = null; closeSheet(); newGame(); paint(); sfx.pick(); };
-    $("#lf-no", body).onclick = () => { closeSheet.after = null; closeSheet(); };
   }
 
   // ---- la mesa
