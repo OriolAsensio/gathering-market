@@ -1369,7 +1369,8 @@ const Engine = (() => {
   const COMBO_FMT = { pauper: "pauper", commander: "commander", standard: "standard", pioneer: "pioneer", modern: "modern", legacy: "legacy",
     vintage: "vintage", cedh: "commander", duel: "commander", predh: "commander", highlander: "vintage", canlander: "vintage",
     valuevintage: "vintage", explorer: "pioneer", peasant: "pauper", paupercommander: "pauper" };
-  async function combosFor({ c, format = "" }) {
+  // size: "2", "3", "4" (cartas del combo) o todos; tag: «bracket tag» de Commander Spellbook (R, S, P, O, C, E, B)
+  async function combosFor({ c, format = "", size = "", tag = "" }) {
     const list = await extra("combos.json");
     const owned = ownedByName(binderOf(c) || 1);
     const cheap = cheapest().price;
@@ -1377,13 +1378,15 @@ const Engine = (() => {
     const have = [], one = [];
     for (const k of list) {
       if (fmt && !k.legal.includes(fmt)) continue;
+      if (size && String(k.n || k.cards.length) !== String(size)) continue;
+      if (tag && k.tag !== tag) continue;
       const ois = k.cards.map((n) => oByNorm.get(norm(n)));
       if (ois.some((oi) => oi == null)) continue;  // cartas que aún no están en el paquete
       const got = ois.map((oi) => (owned.get(norm(O[oi][0])) || 0) > 0);
       const n = got.filter(Boolean).length;
-      if (!n) continue;
+      if (n < k.cards.length - 1) continue;  // te falta como mucho una
       const item = { ...k, owned: got, images: ois.map(oImage), eur: ois.map((oi) => eur(cheap[oi])) };
-      (n === 2 ? have : one).push(item);
+      (n === k.cards.length ? have : one).push(item);
     }
     const byPop = (a, b) => b.pop - a.pop;
     return { have: have.sort(byPop).slice(0, 150), one: one.sort(byPop).slice(0, 150), total: list.length };
@@ -1762,8 +1765,8 @@ const Engine = (() => {
     ["comida", /\bfood\b/, (t) => t.includes("food")],
     ["artefactos", /\bartifacts?\b|\btreasures?\b|\bfood\b|\bclues?\b/, (t) => t.includes("artifact")],
     // Incoloro: cartas que premian lo incoloro (Forsaken Monument, Eldrazi…) y cartas que lo son (artefactos, Eldrazi, devoid).
-    // Rampa (acelerar maná con tierras o maná extra) y bichos grandes (lo que la rampa quiere bajar).
-    ["rampa", /search your library for (a|an|up to \w+) (basic )?(land|forest|plains|island|swamp|mountain)|put (a|up to \w+) land cards? .{0,40}onto the battlefield|play (an|two) additional lands?|add (\{[wubrgc]\}){2,}|creatures? with power 4 or greater .{0,30}(cost|mana)/,
+    // Rampa (acelerar maná con tierras o maná extra) y bichos grandes (lo que el rampeo quiere bajar).
+    ["rampeo", /search your library for (a|an|up to \w+) (basic )?(land|forest|plains|island|swamp|mountain)|put (a|up to \w+) land cards? .{0,40}onto the battlefield|play (an|two) additional lands?|add (\{[wubrgc]\}){2,}|creatures? with power 4 or greater .{0,30}(cost|mana)/,
       (t, c) => !t.split(" // ")[0].includes("land") && /\badd (\{|one mana|two mana|mana of)|search your library for (a|an|up to \w+) (basic )?(land|forest|plains|island|swamp|mountain)|land cards? .{0,40}onto the battlefield/.test(c?.text || "")],
     ["bichos grandes", /power (4|5|6|7) or greater|greatest power|\bferocious\b|\bformidable\b|creatures? with power \d+ or greater/, (t, c) => t.split(" // ")[0].includes("creature") && (c?.cmc || 0) >= 5],
     ["criaturas incoloras", /\bcolorless creatures?\b/, (t, c) => !!c?.colorless && t.includes("creature")],
@@ -1896,12 +1899,12 @@ const Engine = (() => {
   const POWER_NAMES = { 1: "meme", 2: "muy casual", 3: "equilibrado", 4: "optimizado", 5: "competitivo", 6: "World Champion" };
   // Enfoques que puede elegir el jugador: temas que pesan más y funciones que se piden más.
   const FOCUS = {
-    rampa: { themes: { rampa: 4, "bichos grandes": 4 }, roles: { ramp: 6 } },
+    rampa: { themes: { rampeo: 4, "bichos grandes": 4 }, roles: { ramp: 6 } },
     grandes: { themes: { "bichos grandes": 5 }, roles: { ramp: 3 } },
     robo: { themes: { "robar cartas": 3 }, roles: { draw: 6 } },
     control: { themes: {}, roles: { removal: 5, draw: 3, wipe: 1 }, style: "control" },
     aggro: { themes: { atacar: 3, evasión: 2 }, style: "aggro" },
-    tierras: { themes: { tierras: 5, rampa: 2 } },
+    tierras: { themes: { tierras: 5, rampeo: 2 } },
     fichas: { themes: { fichas: 5, "entran criaturas": 2 } },
     sacrificio: { themes: { sacrificio: 4, morir: 3, fichas: 2 } },
     cementerio: { themes: { cementerio: 5, molino: 2 } },
@@ -2174,7 +2177,46 @@ const Engine = (() => {
     "Ancestral Recall": "U", "Time Walk": "U", "Timetwister": "U" };
   /** Cuándo sale la primera impresión de una carta ("9999" si no se sabe): las que aún no han salido son spoilers. */
   const firstOutOf = (oi) => printsOf[oi].reduce((m, pi) => { const r = SETS.get(P[pi][2])?.released || "9999"; return r < m ? r : m; }, "9999");
-  async function build({ c, seed, seeds, colors, format = "pauper", style: wanted = "auto", power: pw = 3, bracket: br = 3, focus = "", exclude = "", p9 = "", combo = "", buy = "", sbbuy = "", spoilers = "", offmeta = "" }) {
+  /* Presupuesto (en euros): budget = lo que puede costar el mazo entero; buymax = lo que pueden costar las cartas que no tienes.
+   * Si se pasa, se rehace quitando las cartas más caras (no las base) hasta que quepa: el constructor pone otras en su lugar. */
+  async function build(args) {
+    const budget = Math.round(parseFloat(String(args.budget || "").replace(",", ".")) * 100) || 0;
+    const buymax = Math.round(parseFloat(String(args.buymax || "").replace(",", ".")) * 100) || 0;
+    let d = await buildOnce(args);
+    if (!budget && !buymax) return d;
+    const ex = new Set(String(args.exclude || "").split("|").filter(Boolean));
+    const isBase = (r) => r.reasons?.[0]?.startsWith("carta base") || BASICS.has(norm(r.name));
+    const costs = (x) => {
+      const rows = [...x.cards, ...x.lands];
+      const total = rows.reduce((t, r) => t + Math.round((r.eur || 0) * 100) * r.qty, 0) + Math.round((x.commander?.eur || 0) * 100);
+      const missing = rows.reduce((t, r) => t + Math.round((r.eur || 0) * 100) * Math.max(0, r.qty - (r.owned || 0)), 0)
+        + (x.commander && !x.commander.owned ? Math.round((x.commander.eur || 0) * 100) : 0);
+      return { rows, total, missing };
+    };
+    for (let i = 0; i < 10; i++) {
+      const { rows, total, missing } = costs(d);
+      const overB = budget ? total - budget : 0, overM = buymax ? missing - buymax : 0;
+      if (overB <= 0 && overM <= 0) break;
+      const onlyMissing = overB <= 0;  // solo sobra en lo que hay que comprar: fuera cartas que no tienes
+      let freed = 0;
+      for (const r of rows.filter((r2) => !isBase(r2) && r2.eur && !ex.has(r2.name)).sort((a2, b2) => b2.eur - a2.eur)) {
+        const missingQty = Math.max(0, r.qty - (r.owned || 0));
+        if (onlyMissing && !missingQty) continue;
+        ex.add(r.name);
+        freed += Math.round(r.eur * 100) * (onlyMissing ? missingQty : r.qty);
+        if (freed >= Math.max(overB, overM)) break;
+      }
+      if (!freed) break;
+      d = await buildOnce({ ...args, exclude: [...ex].join("|") });
+    }
+    const { total, missing } = costs(d);
+    d.budget = { total: eur(total), missing: eur(missing), budget: budget ? eur(budget) : null, buymax: buymax ? eur(buymax) : null };
+    if (budget && total > budget) d.warnings.push(`No cabe en el presupuesto: el mazo cuesta ${(total / 100).toFixed(2)} € y el tope es ${(budget / 100).toFixed(2)} €. Las cartas base y el comandante no se quitan.`);
+    if (buymax && missing > buymax) d.warnings.push(`Lo que te falta cuesta ${(missing / 100).toFixed(2)} € y el tope para comprar es ${(buymax / 100).toFixed(2)} €.`);
+    return d;
+  }
+
+  async function buildOnce({ c, seed, seeds, colors, format = "pauper", style: wanted = "auto", power: pw = 3, bracket: br = 3, focus = "", exclude = "", p9 = "", combo = "", buy = "", sbbuy = "", spoilers = "", offmeta = "" }) {
     const withOffmeta = String(offmeta) === "1";  // cartas legales con sinergia que no juega el meta
     const withSpoilers = String(spoilers) === "1";  // cartas anunciadas que aún no han salido
     const withBuy = String(buy) === "1", sbBuy = String(sbbuy) === "1";  // usar cartas que no tienes (para comprar) en el main / banquillo
@@ -2193,6 +2235,7 @@ const Engine = (() => {
     const partners = new Map();  // carta → [[pareja, combo]]
     for (const k of comboList) {
       if (comboFmt && !k.legal.includes(comboFmt)) continue;
+      if (k.cards.length !== 2) continue;  // las parejas (para la sinergia al elegir cartas); los de 3-4 cartas, en combo_options/combos
       const [a, b] = k.cards.map(norm);
       if (!partners.has(a)) partners.set(a, []); if (!partners.has(b)) partners.set(b, []);
       partners.get(a).push([b, k]); partners.get(b).push([a, k]);
@@ -2230,6 +2273,7 @@ const Engine = (() => {
     if (!FORMAT_DEFS[fmt]) fmt = "casual";
     let F = FORMAT_DEFS[fmt];
     const printedAs = (x, rs) => printsOf[x.oi].some((pi) => rs.includes(P[pi][4]));
+    const baseKeys0 = new Set(base.map((x) => norm(x.name)));
     const canLead = (x) => (F.cmd === "pw" ? /planeswalker/i.test(x.type_line || "")
       : F.cmd === "pdh" ? /creature/i.test(x.type_line || "") && printedAs(x, "u") : x.can_command);
     const commander = F.cmd ? base.find(canLead) || null : null;
@@ -2245,6 +2289,23 @@ const Engine = (() => {
       if (F.peasant) return printedAs(x, "cu") && [1, 3].includes(x.legal.vintage);
       return [1, 3].includes(x.legal[F.key || fmt]);
     };
+    // Sin comandante entre las cartas base (p. ej. eliges una carta normal o un combo): comandantes que pueden llevarla,
+    // de la identidad de color de esas cartas; primero los tuyos y los más jugados (EDHREC).
+    const cmdOptions = F.cmd && !commander ? (() => {
+      const need = new Set(base.flatMap((x) => [...x.colors]));
+      const out = [];
+      for (let oi = 0; oi < O.length; oi++) {
+        const o = O[oi], ci = o[4] || "";
+        if (!/legendary|planeswalker|creature/i.test(o[1] || "") || ![...need].every((col) => ci.includes(col)) || ci.length > need.size + 2) continue;
+        if (baseKeys0.has(norm(o[0]))) continue;
+        const x = pool.get(norm(o[0])) || mk(oi, 0);
+        if (!canLead(x) || !legalIn(x)) continue;
+        const owned = (pool.get(norm(o[0]))?.owned || 0) > 0;
+        out.push({ oi, owned, score: (owned ? 1000 : 0) + (o[7] ? 600 - Math.min(600, o[7] / 40) : 0) - (ci.length - need.size) * 150 });
+      }
+      return out.sort((a2, b2) => b2.score - a2.score).slice(0, 12)
+        .map(({ oi, owned }) => ({ name: front(O[oi][0]), image: oImage(oi), owned, colors: O[oi][4] || "", eur: cheap[oi] ? eur(cheap[oi]) : null }));
+    })() : [];
     if (fmt !== "casual") {
       const bad = base.filter((x) => x !== commander && !legalIn(x) && !(withSpoilers && firstOutOf(x.oi) > today()));
       if (bad.length && !F.cmd) {
@@ -2308,7 +2369,7 @@ const Engine = (() => {
       }
       return Object.entries(votes).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
     })();
-    // Si las cartas base apenas marcan un plan, el de siempre de sus colores (verde: rampa y bichos; azul: robo…).
+    // Si las cartas base apenas marcan un plan, el de siempre de sus colores (verde: rampeo y bichos; azul: robo…).
     if (!FO && [...plan.wantsText.values()].reduce((a, b) => a + b, 0) < 5) {
       for (const col of deckColors) for (const f of (COLOR_ARCH[col] || []).slice(0, 2)) for (const [t, w] of Object.entries(FOCUS[f].themes)) {
         plan.wantsText.set(t, (plan.wantsText.get(t) || 0) + w * 0.4);
@@ -2486,7 +2547,7 @@ const Engine = (() => {
     const capScale = size / 60;
     const CURVE_CAP = st.caps;
     const target = Object.fromEntries(Object.entries(st.target[size]).map(([k, v]) => [k, Math.round(v * PW.roles)]));
-    // Sin "piloto automático": si el comandante ya acelera, hace falta menos rampa; si cuesta 3 o menos, nada de rampa de 3+ (Cultivate…).
+    // Sin "piloto automático": si el comandante ya acelera, hace falta menos rampeo; si cuesta 3 o menos, nada de rampeo de 3+ (Cultivate…).
     if (commander?.roles.has("ramp")) target.ramp = Math.round(target.ramp / 2);
     if (FO?.roles) for (const [r, v] of Object.entries(FO.roles)) target[r] = (target[r] || 0) + Math.round(v * (size === 100 ? 1.5 : 1));
     const voltron = !!commander && ["equipos", "auras"].some((t) => (plan.wantsText.get(t) || 0) >= 3);
@@ -2872,7 +2933,8 @@ const Engine = (() => {
         .map(([oi, [, why]]) => ({ name: front(O[oi][0]), image: oImage(oi), eur: eur(cheap[oi]), reasons: why.slice(0, 2) }));
     }
     const out = (x, n, role, why) => ({ name: x.name, qty: n, cmc: x.cmc, type: x.type_line, role, reasons: x.spoiler ? [`spoiler: sale el ${x.spoiler}`, ...(why || [])] : why || [], spoiler: x.spoiler || null,
-      image: oImage(x.oi), eur: cheap[x.oi] ? eur(cheap[x.oi]) : null, owned: x.buy ? 0 : x.owned, buy: !!x.buy });
+      image: oImage(x.oi), eur: cheap[x.oi] ? eur(cheap[x.oi]) : null, owned: x.buy ? 0 : x.owned, buy: !!x.buy,
+      fit: role === "criatura" || role === "hechizo" ? Math.round(fit(plan, x)[0] * 10) / 10 : null });  // lo que aporta al plan (para saber cuáles son las más flojas)
     const cardsOut = chosen.slice().sort((a, b) => a[0].cmc - b[0].cmc || a[0].name.localeCompare(b[0].name))
       .map(([x, n, why]) => out(x, n, x.is_creature ? "criatura" : "hechizo", why));
     const landRows = lands.map(([x, n, why]) => out(x, n, "tierra", why));
@@ -2953,13 +3015,11 @@ const Engine = (() => {
       })() : [],
       // Con "Combo" activado: combos infinitos para elegir (los que ya tienen una carta en el mazo, luego los que tienes enteros…)
       combo_options: withCombo ? (() => {
-        const inDeck = new Set(chosen.map(([x]) => norm(x.name)));
+        const inDeck = new Set([...chosen.map(([x]) => norm(x.name)), ...(commander ? [norm(commander.name)] : [])]);
         const has = (k) => (pool.get(k)?.owned || 0) > 0;
-        const out = [], seen = new Set();
-        for (const [a, list] of partners) for (const [b, k] of list) {
-          const key = [a, b].sort().join("|");
-          if (seen.has(key)) continue;
-          seen.add(key);
+        const out = [];
+        for (const k of comboList) {
+          if (comboFmt && !k.legal.includes(comboFmt)) continue;
           const ois = k.cards.map((n) => oByNorm.get(norm(n)));
           if (ois.some((oi) => oi == null) || k.cards.some((n) => excluded.has(norm(n)))) continue;
           if (fmt !== "casual" && ois.some((oi) => !legalIn({ name: front(O[oi][0]), legal: legalOf(O[oi]), oi }))) continue;  // las dos cartas, legales en el formato
@@ -2968,22 +3028,21 @@ const Engine = (() => {
           const extra = [...ci].filter((col) => !deckColors.has(col));
           if (extra.length > (commander || size === 100 || colors ? 0 : 1)) continue;  // si eliges los colores, ninguno de fuera
           const deck = k.cards.map((n) => inDeck.has(norm(n))), own = k.cards.map((n) => has(norm(n)) || inDeck.has(norm(n)));
-          if (deck[0] && deck[1]) continue;  // ya está en el mazo (sale abajo)
-          const score = (deck[0] || deck[1] ? 100 : 0) + own.filter(Boolean).length * 40 + Math.min(20, (k.pop || 0) / 500) - extra.length * 15;  // lo que ya tienes, primero
-          if (!own[0] && !own[1] && !deck[0] && !deck[1]) continue;  // al menos una carta tuya
-          out.push({ cards: k.cards, makes: k.makes, steps: k.steps, pre: k.pre, needs: k.needs, mana: k.mana, in_deck: deck, owned: own,
+          if (deck.every(Boolean)) continue;  // ya está en el mazo (sale abajo)
+          const nOwn = own.filter(Boolean).length;
+          if (!nOwn || nOwn < k.cards.length - 2) continue;  // al menos una carta tuya y que no falten más de dos
+          // lo que ya tienes, primero; a igualdad, los de menos cartas y los más populares
+          const score = (deck.some(Boolean) ? 100 : 0) + (nOwn / k.cards.length) * 80 - (k.cards.length - 2) * 10 + Math.min(20, (k.pop || 0) / 500) - extra.length * 15;
+          out.push({ cards: k.cards, makes: k.makes, steps: k.steps, pre: k.pre, needs: k.needs, mana: k.mana, in_deck: deck, owned: own, n: k.cards.length, tag: k.tag || "", id: k.id || "",
             images: ois.map(oImage), eur: ois.map((oi) => eur(cheap[oi])), extra_color: extra[0] || "", score });
         }
-        return out.sort((x, y) => y.score - x.score).slice(0, 12);
+        const per = {};  // los mejores de cada tamaño (2, 3 y 4 cartas): si no, los de 2 lo llenan todo
+        return out.sort((x, y) => y.score - x.score).filter((k) => (per[k.n] = (per[k.n] || 0) + 1) <= 12);
       })() : [],
       combos: (() => {  // combos infinitos que lleva el mazo final, con sus pasos
-        const inDeck = new Set(chosen.map(([x]) => norm(x.name)));
-        const seen = new Set(), out = [];
-        for (const n of inDeck) for (const [p, k] of partners.get(n) || []) {
-          const key = [n, p].sort().join("|");
-          if (inDeck.has(p) && !seen.has(key)) { seen.add(key); out.push({ cards: k.cards, makes: k.makes, steps: k.steps, pre: k.pre, needs: k.needs, mana: k.mana }); }
-        }
-        return out;
+        const inDeck = new Set([...chosen.map(([x]) => norm(x.name)), ...(commander ? [norm(commander.name)] : [])]);
+        return comboList.filter((k) => (!comboFmt || k.legal.includes(comboFmt)) && k.cards.every((n) => inDeck.has(norm(n))))
+          .map((k) => ({ cards: k.cards, makes: k.makes, steps: k.steps, pre: k.pre, needs: k.needs, mana: k.mana, n: k.cards.length, tag: k.tag || "", id: k.id || "" }));
       })(),
       focus_options: Object.entries(FOCUS).map(([key, f]) => {
         const ts = Object.keys(f.themes), rs = Object.keys(f.roles || {});
@@ -2992,6 +3051,7 @@ const Engine = (() => {
         return { key, count, rec: [...deckColors].some((col) => (COLOR_ARCH[col] || []).includes(key)) };
       }).filter((o) => o.count >= (size === 100 ? 8 : 5) || o.key === focus).sort((a, b) => b.rec - a.rec || b.count - a.count),
       commander: commander ? out(commander, 1, "comandante", ["comandante"]) : null,
+      cmd_options: cmdOptions,
       style, style_auto: wanted === "auto" || !STYLES[wanted], power, bracket: fmt === "commander" ? bracket : null,
       game_changers: chosen.filter(([x]) => x.gc).map(([x]) => x.name).concat(commander?.gc ? [commander.name] : []),
       guide: deckGuide({ chosen, base, commander, plan, landsN: landRows.reduce((s, r) => s + r.qty, 0), style }),

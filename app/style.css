@@ -946,3 +946,6 @@ svg.ico.svg { background: none !important; -webkit-mask: none !important; mask: 
 .search-x:active { background: rgba(255,255,255,.08); }
 .search-x .ico { width: 18px; height: 18px; margin: 0; }
 .search-x[hidden] { display: none; }
+/* Constructor: presupuesto */
+.budget-in { display: flex; gap: 8px; flex-wrap: wrap; }
+.budget-in .search { flex: 1 1 140px; }

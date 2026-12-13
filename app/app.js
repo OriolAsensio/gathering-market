@@ -589,7 +589,7 @@ views.collection = async () => {
     <button class="btn" id="col-trade" style="margin-top:8px;width:100%">${ico("scale")}Ayudante de cambios</button>
     <h2>Cartas</h2>
     <input class="search" id="col-filter" placeholder="Filtrar o buscar carta para añadir…" value="${esc(state.collectionFilter)}">
-    <div class="seg" id="col-kind" style="margin-top:8px"><button data-k="all">Todas</button><button data-k="real">Sin proxies</button><button data-k="proxy">Proxies</button><button data-k="alter">${ico("alter")}Alteradas</button></div>
+    <div class="seg" id="col-kind" style="margin-top:8px"><button data-k="all">Todas</button><button data-k="real">Sin proxies</button><button data-k="proxy">Proxies</button><button data-k="foil">${ico("sparkle")}Foil</button><button data-k="alter">${ico("alter")}Alteradas</button></div>
     ${sortSelect("col-sort", store("colSort") || "price", CARD_SORTS.filter(([k]) => k !== "set" && k !== "name"))}<div id="col-pips"></div>
     <div class="seg" id="col-view" style="margin-top:8px"><button data-v="grid">${ico("picture")}Imágenes</button><button data-v="list">${ico("list")}Lista</button><button data-v="select">${ico("select")}Seleccionar</button></div>
     <div id="col-list">${skeleton()}</div>`;
@@ -622,7 +622,7 @@ views.collection = async () => {
     const f = state.collectionFilter.toLowerCase();
     const kind = store("colKind") || "all";
     v.querySelectorAll("#col-kind button").forEach((b) => b.classList.toggle("on", b.dataset.k === kind));
-    const kindOk = (c) => kind === "all" || (kind === "proxy" ? c.proxy > 0 : kind === "real" ? c.proxy < c.qty : !!c.alter);
+    const kindOk = (c) => kind === "all" || (kind === "proxy" ? c.proxy > 0 : kind === "real" ? c.proxy < c.qty : kind === "foil" ? c.foil : !!c.alter);
     const shown = items.filter((c) => kindOk(c) && (!f || c.name.toLowerCase().includes(f) || c.decks.some((d) => d.toLowerCase().includes(f))));
     const by = store("colSort") === "name" ? "price" : store("colSort") || "price", pip = by === "color" ? store("colPip") : "";
     $("#col-pips").innerHTML = by === "color" ? colorPips("col-pip", pip) : "";
@@ -1720,14 +1720,18 @@ const FORMAT_NAMES = { pauper: "Pauper", commander: "Commander", standard: "Est�
   penny: "Penny Dreadful", timeless: "Timeless", historic: "Historic", explorer: "Explorer", cedh: "cEDH", duel: "Duel Commander",
   paupercommander: "Pauper Commander", predh: "PreDH", brawl: "Brawl", standardbrawl: "Standard Brawl", oathbreaker: "Oathbreaker",
   highlander: "Highlander", canlander: "Canadian Highlander", gladiator: "Gladiator" };
-const COMBO_FORMATS = { pauper: "Pauper", commander: "Commander", standard: "Estándar", casual: "Casual" };
+const COMBO_FORMATS = { pauper: "Pauper", commander: "Commander", standard: "Estándar", pioneer: "Pioneer", modern: "Modern", legacy: "Legacy", vintage: "Vintage", casual: "Casual" };
+// «Bracket tag» de Commander Spellbook: lo fuerte que es el combo en una mesa de Commander
+const COMBO_TAGS = { E: "Exhibición", C: "Básico", O: "Peculiar", P: "Potente", S: "Picante", R: "Despiadado", B: "Prohibido" };
+const tagChip = (k) => (k.tag && COMBO_TAGS[k.tag] ? `<span class="chip">${esc(COMBO_TAGS[k.tag])}</span>` : "");
+const sizeChip = (k) => `<span class="chip">${k.cards.length} cartas</span>`;
 // Formatos con comandante (la carta base es el comandante; en Oathbreaker, un planeswalker)
 const CMD_FORMATS = new Set(["commander", "cedh", "duel", "paupercommander", "predh", "brawl", "standardbrawl", "oathbreaker"]);
 const formatSelect = (id, on) => `<select class="search deck-select" id="${id}">${Object.entries(FORMAT_NAMES).map(([k, n]) => `<option value="${k}" ${k === on ? "selected" : ""}>${n}</option>`).join("")}</select>`;
 const STYLE_NAMES = { auto: "Auto", aggro: "Agresivo", midrange: "Medio rango", control: "Control" };
 const POWER_LABELS = { 1: "Meme", 2: "Muy casual", 3: "Equilibrado", 4: "Optimizado", 5: "Competitivo", 6: "World Champion" };
 const POWER_ICONS = { 1: "mask", 2: "mug", 3: "scale", 4: "target", 5: "trophy", 6: "globe" };
-const FOCUS_LABELS = { rampa: "Rampa y bichos grandes", grandes: "Bichos grandes", robo: "Robo de cartas", control: "Control", aggro: "Agresivo",
+const FOCUS_LABELS = { rampa: "Rampeo y bichos grandes", grandes: "Bichos grandes", robo: "Robo de cartas", control: "Control", aggro: "Agresivo",
   tierras: "Landfall", fichas: "Fichas", sacrificio: "Sacrificio", cementerio: "Cementerio", descarte: "Descarte", hechizos: "Hechizos",
   vuelo: "Voladores", vida: "Ganar vida", contadores: "Contadores +1/+1", artefactos: "Artefactos", encantamientos: "Encantamientos",
   equipos: "Equipos y auras", parpadeo: "Parpadeo", "daño": "Daño directo" };
@@ -1743,13 +1747,15 @@ async function builderSheet(seeds, startFormat, opts = {}) {
   let colors = opts.colors || null, format = startFormat || store("buildFormat") || "pauper", style = store("buildStyle") || "auto";
   let power = store("buildPower") || "3", bracket = store("buildBracket") || "3", focus = "", p9 = false, combo = store("buildCombo") === "1",
     buy = store("buildBuy") === "1", sbbuy = store("buildSbBuy") === "1", spoil = store("buildSpoil") === "1", offmeta = store("buildOffmeta") === "1";
-  const excluded = [];  // cartas que has quitado del mazo
+  const excluded = [...(opts.out || [])];  // cartas que has quitado del mazo (o que salen para meter un combo)
+  let budget = store("buildBudget") || "", buymax = store("buildBuyMax") || "", comboSize = "";
+  let outForCombo = opts.out || [];  // las que han salido para meter un combo (se dice una vez)
   const run = async () => {
     $("h3", body).textContent = `Mazo con ${seeds.join(", ")}`;
     $("#b-body", body).innerHTML = `<div class="hint">Buscando cartas que encajen con el plan…</div>${skeleton(4)}`;
     let d;
     try {
-      d = await api(`/api/build?seeds=${encodeURIComponent(seeds.join("|"))}&format=${format}&style=${style}&power=${power}&bracket=${bracket}&focus=${encodeURIComponent(focus)}&exclude=${encodeURIComponent(excluded.join("|"))}${p9 ? "&p9=1" : ""}${combo ? "&combo=1" : ""}${buy ? "&buy=1" : ""}${spoil ? "&spoilers=1" : ""}${offmeta ? "&offmeta=1" : ""}${sbbuy ? "&sbbuy=1" : ""}${colors ? `&colors=${colors}` : ""}`);
+      d = await api(`/api/build?seeds=${encodeURIComponent(seeds.join("|"))}&format=${format}&style=${style}&power=${power}&bracket=${bracket}&focus=${encodeURIComponent(focus)}&exclude=${encodeURIComponent(excluded.join("|"))}${p9 ? "&p9=1" : ""}${combo ? "&combo=1" : ""}${buy ? "&buy=1" : ""}${spoil ? "&spoilers=1" : ""}${offmeta ? "&offmeta=1" : ""}${sbbuy ? "&sbbuy=1" : ""}${colors ? `&colors=${colors}` : ""}${budget ? `&budget=${encodeURIComponent(budget)}` : ""}${buy && buymax ? `&buymax=${encodeURIComponent(buymax)}` : ""}`);
     } catch (err) {
       $("#b-body", body).innerHTML = `<div class="empty"><strong>No he podido montarlo</strong>${esc(err.message)}</div>`;
       return;
@@ -1767,7 +1773,16 @@ async function builderSheet(seeds, startFormat, opts = {}) {
     const creatures = d.cards.filter((c) => c.role === "criatura"), spells = d.cards.filter((c) => c.role === "hechizo");
     const rows = [...(d.commander ? [d.commander] : []), ...d.cards, ...d.lands];
     const listText = rows.map((c) => `${c.qty} ${c.name}`).join("\n") + (d.sideboard?.length ? `\n\nSideboard\n${d.sideboard.map((c) => `${c.qty} ${c.name}`).join("\n")}` : "");
+    const comboOut = outForCombo; outForCombo = [];
+    // Las más flojas del mazo para el plan (ni cartas base ni comandante): las primeras que saldrían para meter algo
+    const weakest = d.cards.filter((c) => c.fit != null && !c.reasons[0]?.startsWith("carta base")).sort((a, b) => a.fit - b.fit || (b.eur || 0) - (a.eur || 0));
+    const comboOpts = (d.combo_options || []).filter((k) => !comboSize || String(k.cards.length) === comboSize);
     $("#b-body", body).innerHTML = `
+      ${comboOut.length ? `<div class="warn">${ico("synergy")}Para meter el combo han salido las cartas más flojas del mazo: ${comboOut.map(esc).join(", ")}.</div>` : ""}
+      ${d.cmd_options?.length ? `<div class="combo-pick"><h2>${ico("crown")}Elige tu comandante</h2>
+        <div class="hint">Tus cartas base no pueden ser comandante. Estos pueden llevarlas (sus colores las cubren); primero los que tienes y los más jugados.</div>
+        <div class="grid">${d.cmd_options.map((c) => `<button class="gcard rec ${c.owned ? "" : "missing"}" data-cmd="${esc(c.name)}"><img loading="lazy" draggable="false" src="${esc(c.image)}" alt="${esc(c.name)}">
+          <div class="why">${c.owned ? "La tienes" : c.eur != null ? euro(c.eur) : "No la tienes"}</div></button>`).join("")}</div></div>` : ""}
       ${formatSelect("b-format", format)}
       <div class="seg" id="b-style">${Object.entries(STYLE_NAMES).map(([k, n]) => `<button data-s="${k}" class="${style === k ? "on" : ""}">${k === "auto" && style === "auto" ? `Auto (${STYLE_NAMES[d.style].toLowerCase()})` : n}</button>`).join("")}</div>
       <div class="field"><label>Enfoque del mazo</label><div class="seg" id="b-focus"><button data-fo="" class="${focus ? "" : "on"}">${ico("sparkle")}Automático</button>${d.focus_options.map((o) => `<button data-fo="${esc(o.key)}" class="${focus === o.key ? "on" : ""}">${o.rec ? ico("star") : ""}${esc(FOCUS_LABELS[o.key] || o.key)} (${o.count})</button>`).join("")}</div>
@@ -1778,14 +1793,19 @@ async function builderSheet(seeds, startFormat, opts = {}) {
         ${d.game_changers.length ? `<div class="item-meta">${d.game_changers.map((n) => `<span class="chip gold">${esc(n)}</span>`).join("")}</div>` : ""}</div>` : ""}
       <label class="toggle combo-toggle" style="margin:4px 0 6px"><input type="checkbox" id="b-combo" ${combo ? "checked" : ""}> ${ico("synergy")}<b>Combo</b>: el mazo va a combo infinito (se suma al estilo: control + combo, agresivo + combo…)</label>
       ${combo ? `<div class="combo-pick"><h2>${ico("synergy")}Combos para este mazo</h2>
-        ${d.combo_options.length ? `<div class="hint">Combos infinitos de dos cartas que caben en tus colores. Toca uno para ver cómo funciona y meterlo en el mazo.</div>
-        <div class="list">${d.combo_options.map((k, i) => `<button class="item combo-row" data-co="${i}">
+        <div class="seg" id="b-csize">${[["", "Todos"], ["2", "2 cartas"], ["3", "3 cartas"], ["4", "4 cartas"]].map(([k2, n]) => `<button data-cs="${k2}" class="${comboSize === k2 ? "on" : ""}">${n}</button>`).join("")}</div>
+        ${comboOpts.length ? `<div class="hint">Combos infinitos que caben en ${d.commander ? "la identidad de color de tu comandante" : "tus colores"}. Toca uno para ver cómo funciona y meterlo en el mazo.</div>
+        <div class="list">${comboOpts.map((k, i) => `<button class="item combo-row" data-co="${i}">
           <div class="combo-imgs">${k.images.map((src, j) => `<img loading="lazy" src="${esc(src)}" alt="" class="${k.owned[j] ? "" : "missing"}">`).join("")}</div>
           <div class="item-main"><div class="item-title">${k.cards.map(esc).join(" + ")}</div>
-            <div class="item-meta">${k.makes.slice(0, 2).map((m) => `<span class="chip gold">${esc(m)}</span>`).join("")}${k.extra_color ? `<span class="chip">+ ${esc(Object.fromEntries(COLORS)[k.extra_color] || k.extra_color)}</span>` : ""}</div>
+            <div class="item-meta">${k.makes.slice(0, 2).map((m) => `<span class="chip gold">${esc(m)}</span>`).join("")}${sizeChip(k)}${tagChip(k)}${k.extra_color ? `<span class="chip">+ ${esc(Object.fromEntries(COLORS)[k.extra_color] || k.extra_color)}</span>` : ""}</div>
             <div class="item-meta">${k.cards.map((n, j) => (k.in_deck[j] ? `${esc(n)}: ya en el mazo` : k.owned[j] ? `${esc(n)}: la tienes` : `${esc(n)}: no la tienes${k.eur[j] != null ? ` (${euro(k.eur[j])})` : ""}`)).join(" · ")}</div></div></button>`).join("")}</div>`
-        : `<div class="hint">No encuentro combos infinitos de dos cartas en estos colores y formato con tus cartas. Prueba otro formato (Casual o Commander tienen muchos más) u otros colores.</div>`}</div>` : ""}
+        : `<div class="hint">No encuentro combos infinitos así en estos colores y formato con tus cartas. Prueba otro tamaño, otro formato (Casual o Commander tienen muchos más) u otros colores.</div>`}</div>` : ""}
       <label class="toggle" style="margin:4px 0 6px"><input type="checkbox" id="b-buy" ${buy ? "checked" : ""}> Usar también cartas que no tengo (para comprar): las del meta o las que mejor encajan</label>
+      <div class="field budget-row"><label>Presupuesto</label>
+        <div class="budget-in"><input class="search" id="b-budget" inputmode="decimal" placeholder="Mazo entero, máx. €" value="${esc(budget)}">
+        ${buy ? `<input class="search" id="b-buymax" inputmode="decimal" placeholder="Cartas que no tengo, máx. €" value="${esc(buymax)}">` : ""}</div>
+        ${d.budget ? `<div class="hint">El mazo cuesta ${euro(d.budget.total)}${buy ? ` · lo que te falta, ${euro(d.budget.missing)}` : ""}. Si se pasa, cambio las cartas más caras por otras.</div>` : ""}</div>
       <label class="toggle" style="margin:4px 0 6px"><input type="checkbox" id="b-offmeta" ${offmeta ? "checked" : ""}> Cartas fuera del meta: legales en el formato y con sinergia, aunque no las juegue ninguna lista (para sorprender en torneo)</label>
       ${d.template ? `<div class="warn"><span>Basado en la lista ganadora de ${esc(d.template.archetype)}${d.template.player ? ` de ${esc(d.template.player)}` : ""}${d.template.event ? ` (${d.template.result === "1" ? "ganó" : `${esc(d.template.result)}º en`} ${esc(d.template.event)})` : ""}: sus cartas, sus tierras y su banquillo, como haría un jugador de torneo.</span> <span>${power == 6 ? "En World Champion entra entera: lo que no tienes sale en gris para comprar." : "En Competitivo, solo lo que tienes; el resto lo completa el constructor."}</span></div>` : ""}
       <label class="toggle" style="margin:4px 0 6px"><input type="checkbox" id="b-spoil" ${spoil ? "checked" : ""}> Spoilers: usar cartas anunciadas que aún no han salido y ver con cuáles hace sinergia el mazo</label>
@@ -1881,18 +1901,26 @@ async function builderSheet(seeds, startFormat, opts = {}) {
     $("#b-buy", body).onchange = (e) => { buy = e.target.checked; store("buildBuy", buy ? "1" : "0"); run(); };
     $("#b-sbbuy", body)?.addEventListener("change", (e) => { sbbuy = e.target.checked; store("buildSbBuy", sbbuy ? "1" : "0"); run(); });
     $("#b-combo", body).onchange = (e) => { combo = e.target.checked; store("buildCombo", combo ? "1" : "0"); run(); };
+    body.querySelectorAll("#b-csize button").forEach((b) => (b.onclick = () => { comboSize = b.dataset.cs; run(); }));
+    // Comandante elegido: pasa a ser la primera carta base
+    body.querySelectorAll("[data-cmd]").forEach((b) => (b.onclick = () => { seeds = [b.dataset.cmd, ...seeds.filter((n) => n !== b.dataset.cmd)]; run(); }));
+    const setBudget = (key, v) => { store(key, v); return v; };
+    $("#b-budget", body).onchange = (e) => { budget = setBudget("buildBudget", e.target.value.trim()); run(); };
+    $("#b-buymax", body)?.addEventListener("change", (e) => { buymax = setBudget("buildBuyMax", e.target.value.trim()); run(); });
     // Elegir un combo: se explica y, si quieres, sus dos cartas pasan a ser cartas base del mazo
     body.querySelectorAll("[data-co]").forEach((b) => (b.onclick = () => {
-      const k = d.combo_options[+b.dataset.co];
+      const k = comboOpts[+b.dataset.co];
+      const toCut = weakest.filter((c) => !k.cards.includes(c.name)).slice(0, k.in_deck.filter((x) => !x).length).map((c) => c.name);
       const box = openSheet(`<div class="title-back"><button class="btn back-btn" id="co-back" aria-label="Volver al mazo">←</button><h3>${k.cards.map(esc).join(" + ")}</h3></div>
         <div class="combo-big">${k.images.map((src, j) => `<figure><img src="${esc(src)}" alt="${esc(k.cards[j])}" class="${k.owned[j] ? "" : "missing"}"><figcaption>${k.in_deck[j] ? "Ya en el mazo" : k.owned[j] ? "La tienes" : `No la tienes${k.eur[j] != null ? ` · ${euro(k.eur[j])}` : ""}`}</figcaption></figure>`).join("")}</div>
         <h2>Qué consigues</h2><div class="item-meta">${k.makes.map((m) => `<span class="chip gold">${esc(m)}</span>`).join("")}</div>
         ${k.pre || k.needs.length || k.mana ? `<h2>Qué necesitas</h2><ul class="combo-pre">${k.needs.map((n) => `<li>${esc(n)}</li>`).join("")}${k.pre ? `<li>${esc(k.pre)}</li>` : ""}${k.mana ? `<li>Maná: ${esc(k.mana)}</li>` : ""}</ul>` : ""}
         <h2>Cómo funciona, paso a paso</h2><ol class="combo-steps">${k.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
-        <div class="hint">Los pasos vienen de Commander Spellbook (la base de combos que usa EDHREC), en inglés.</div>
+        <div class="hint">Los pasos vienen de Commander Spellbook (la base de combos que usa EDHREC), en inglés.${k.tag ? ` Para Commander Spellbook es un combo «${esc(COMBO_TAGS[k.tag] || k.tag)}».` : ""}</div>
+        ${toCut.length ? `<div class="warn">Para hacerle sitio saldrían las cartas más flojas del mazo: ${toCut.map(esc).join(", ")}.</div>` : ""}
         <button class="btn block primary" id="co-add" style="margin-top:10px">${ico("plus")}Meter este combo en el mazo</button>`);
-      const back = () => builderSheet(seeds, format);
-      $("#co-add", box).onclick = () => { for (const n of k.cards) if (!seeds.includes(n)) seeds.push(n); back(); };
+      const back = (out) => builderSheet(seeds, format, { colors, out: [...excluded, ...out] });
+      $("#co-add", box).onclick = () => { for (const n of k.cards) if (!seeds.includes(n)) seeds.push(n); back(toCut); };
       $("#co-back", box).onclick = back;
     }));
     body.querySelectorAll("#b-focus button").forEach((b) => (b.onclick = () => { focus = b.dataset.fo; run(); }));
@@ -1946,22 +1974,27 @@ async function builderSheet(seeds, startFormat, opts = {}) {
    Al tocar uno: qué hace, qué necesita, los pasos y un botón para crear un mazo con el combo. */
 async function combosSheet(format = "casual") {
   const body = openSheet(`<h3>${ico("synergy")}Combos infinitos</h3>${skeleton(3)}`);
-  let fmt = format;
+  let fmt = COMBO_FORMATS[format] ? format : CMD_FORMATS.has(format) ? "commander" : "casual", size = "", tag = "";
   const draw = async () => {
     body.innerHTML = `<h3>${ico("synergy")}Combos infinitos</h3>
-      <div class="hint">Combos de dos cartas que crean algo infinito (vida, daño, maná, fichas…), de Commander Spellbook. No son sinergias: con las dos cartas en juego el combo se repite sin fin.</div>
+      <div class="hint">Combos de 2, 3 o 4 cartas que crean algo infinito (vida, daño, maná, fichas…), de Commander Spellbook. No son sinergias: con todas las cartas en juego el combo se repite sin fin.</div>
       <div class="seg" id="cb-fmt">${Object.entries(COMBO_FORMATS).map(([k, n]) => `<button data-f="${k}" class="${k === fmt ? "on" : ""}">${n}</button>`).join("")}</div>
+      <div class="seg" id="cb-size">${[["", "Todos"], ["2", "2 cartas"], ["3", "3 cartas"], ["4", "4 cartas"]].map(([k, n]) => `<button data-s="${k}" class="${k === size ? "on" : ""}">${n}</button>`).join("")}</div>
+      ${fmt === "commander" ? `<div class="seg" id="cb-tag"><button data-t="" class="${tag ? "" : "on"}">Todos</button>${Object.entries(COMBO_TAGS).filter(([k]) => k !== "B").map(([k, n]) => `<button data-t="${k}" class="${tag === k ? "on" : ""}">${n}</button>`).join("")}</div>
+        <div class="hint">Lo fuerte que es cada combo en Commander, según Commander Spellbook: Exhibición y Básico, para mesas tranquilas; Potente, para bracket 3; Picante y Despiadado, para brackets 4 y 5.</div>` : ""}
       <div id="cb-list">${skeleton(4)}</div>`;
-    body.querySelectorAll("#cb-fmt button").forEach((b) => (b.onclick = () => { fmt = b.dataset.f; draw(); }));
+    body.querySelectorAll("#cb-fmt button").forEach((b) => (b.onclick = () => { fmt = b.dataset.f; if (fmt !== "commander") tag = ""; draw(); }));
+    body.querySelectorAll("#cb-size button").forEach((b) => (b.onclick = () => { size = b.dataset.s; draw(); }));
+    body.querySelectorAll("#cb-tag button").forEach((b) => (b.onclick = () => { tag = b.dataset.t; draw(); }));
     let r;
-    try { r = await api(`/api/combos?format=${fmt}`); } catch (err) { $("#cb-list", body).innerHTML = `<div class="empty">${esc(err.message)}</div>`; return; }
+    try { r = await api(`/api/combos?format=${fmt}&size=${size}&tag=${tag}`); } catch (err) { $("#cb-list", body).innerHTML = `<div class="empty">${esc(err.message)}</div>`; return; }
     const row = (k, i, group) => `<button class="item combo-row" data-g="${group}" data-i="${i}">
         <div class="combo-imgs">${k.images.map((src, j) => `<img loading="lazy" src="${esc(src)}" alt="" class="${k.owned[j] ? "" : "missing"}">`).join("")}</div>
         <div class="item-main"><div class="item-title">${k.cards.map(esc).join(" + ")}</div>
-          <div class="item-meta">${k.makes.slice(0, 2).map((m) => `<span class="chip gold">${esc(m)}</span>`).join("")}</div>
+          <div class="item-meta">${k.makes.slice(0, 2).map((m) => `<span class="chip gold">${esc(m)}</span>`).join("")}${sizeChip(k)}${fmt === "commander" ? tagChip(k) : ""}</div>
           ${group === "one" ? `<div class="item-meta">Te falta: ${k.cards.map((n, j) => (k.owned[j] ? "" : `${esc(n)}${k.eur[j] != null ? ` (${euro(k.eur[j])})` : ""}`)).join("")}</div>` : ""}</div></button>`;
     $("#cb-list", body).innerHTML = `<h2>Puedes montarlos (${r.have.length})</h2>
-      ${r.have.length ? `<div class="list">${r.have.map((k, i) => row(k, i, "have")).join("")}</div>` : `<div class="hint">Con tus cartas no hay ningún combo de dos cartas en este formato.</div>`}
+      ${r.have.length ? `<div class="list">${r.have.map((k, i) => row(k, i, "have")).join("")}</div>` : `<div class="hint">Con tus cartas no hay ningún combo así en este formato.</div>`}
       <h2>Te falta una carta (${r.one.length})</h2>
       ${r.one.length ? `<div class="list">${r.one.map((k, i) => row(k, i, "one")).join("")}</div>` : `<div class="hint">Ninguno.</div>`}`;
     body.querySelectorAll("[data-g]").forEach((b) => (b.onclick = () => comboSheet(r[b.dataset.g][+b.dataset.i], fmt)));
@@ -1978,7 +2011,14 @@ function comboSheet(k, fmt) {
     <h2>Cómo funciona, paso a paso</h2><ol class="combo-steps">${k.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
     <div class="hint">Los pasos vienen de Commander Spellbook (en inglés). Legal en: ${k.legal.map((f) => FMT[f] || f).join(", ") || "ningún formato principal"}.</div>
     <button class="btn block primary" id="cb-build" style="margin-top:10px">${ico("plus")}Crear un mazo con este combo</button>`);
-  $("#cb-build", body).onclick = () => builderSheet(k.cards, fmt);
+  // Crear un mazo: primero el formato (solo en los que el combo es legal, y Casual, que siempre vale). En Commander, si
+  // ninguna carta del combo puede ser comandante, el constructor propone comandantes de sus colores.
+  $("#cb-build", body).onclick = () => {
+    const fmts = [...k.legal.filter((f) => FMT[f]), "casual"];
+    const ask = openSheet(`<h3>¿Para qué formato?</h3><div class="hint">Solo los formatos donde ${k.cards.map(esc).join(" + ")} es legal, y Casual.</div>
+      <div class="list">${fmts.map((f) => `<button class="item" data-bf="${f}"><div class="item-main"><div class="item-title">${f === "casual" ? "Casual" : FMT[f]}</div></div></button>`).join("")}</div>`);
+    ask.querySelectorAll("[data-bf]").forEach((b) => (b.onclick = () => builderSheet(k.cards, b.dataset.bf)));
+  };
 }
 
 async function pickSeed(already = [], keepFormat = null) {
