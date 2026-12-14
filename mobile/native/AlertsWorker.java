@@ -74,7 +74,8 @@ public class AlertsWorker extends Worker {
                 long id = e.optLong("id", 0);
                 top = Math.max(top, id);
                 String k = e.optString("kind", "");
-                if (id > last && !k.equals("price") && !k.equals("wish")) fresh.add(e);
+                boolean muted = !cfg.optBoolean("bans", true) && (k.equals("ban") || k.equals("bans") || k.equals("unban"));  // campana de baneos apagada
+                if (id > last && !k.equals("price") && !k.equals("wish") && !muted) fresh.add(e);
             }
             fresh.sort((a, b) -> Long.compare(a.optLong("id"), b.optLong("id")));
             if (last > 0) for (JSONObject e : fresh.subList(Math.max(0, fresh.size() - 6), fresh.size()))

@@ -2399,7 +2399,10 @@ views.alerts = async () => {
 async function alertSettings(box) {
   const p = await api("/api/alertprefs");
   const PCTS = [5, 10, 15, 20, 30], MINS = [10, 25, 50, 100, 200, 500];
-  box.innerHTML = `<div class="sub"><b>Avísame de mis cartas</b> (aunque la app esté cerrada) cuando suban o bajen</div>
+  const nb = p.next_bans ? new Date(`${p.next_bans}T12:00:00`).toLocaleDateString(DATE_LOCALE(), { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "";
+  box.innerHTML = `<div class="warn">${ico("calendar")}<span><b>Próximo anuncio de baneos:</b> ${nb ? esc(nb) : "aún sin fecha"}</span></div>
+    <label class="toggle" style="margin:4px 0 10px"><input type="checkbox" id="al-bans" ${p.bans ? "checked" : ""}> ${ico("bell")}Avisarme cuando se anuncien baneos y desbaneos (todos los formatos, también Commander), con qué ha cambiado</label>
+    <div class="sub"><b>Avísame de mis cartas</b> (aunque la app esté cerrada) cuando suban o bajen</div>
     <div class="seg">${PCTS.map((x) => `<button data-pct="${x}" class="${x === p.pct ? "on" : ""}">${x} %</button>`).join("")}</div>
     <div class="sub">y al menos</div>
     <div class="seg">${MINS.map((x) => `<button data-min="${x}" class="${x === p.min ? "on" : ""}">${euro(x / 100)}</button>`).join("")}</div>
@@ -2410,6 +2413,7 @@ async function alertSettings(box) {
   batteryBox($("#al-battery", box));
   const save = async (body) => { await api("/api/alertprefs", body); syncRunner(); alertSettings(box); toast("Avisos actualizados"); };
   box.querySelectorAll("[data-pct]").forEach((b) => (b.onclick = () => save({ pct: +b.dataset.pct })));
+  $("#al-bans", box).onchange = (e) => save({ bans: e.target.checked });
   box.querySelectorAll("[data-min]").forEach((b) => (b.onclick = () => save({ min: +b.dataset.min })));
   // Última revisión en segundo plano: así se ve si Android deja correr la tarea y qué ha mirado
   if (Runner) Runner.status().then((s) => {
@@ -3570,7 +3574,7 @@ async function syncRunner() {
   if (!Runner) return;
   const tx = {};
   for (const k of ["Sube", "Baja", "suben", "bajan", "en tu colección", "Una carta tuya", "Ha bajado de tu precio objetivo"]) tx[k] = t(k);
-  try { await Runner.sync({ ...(await Engine.call("/api/watchids")), pack: window.GM_CONFIG?.packUrl || "", t: tx, lang: LANG }); }
+  try { await Runner.sync({ ...(await Engine.call("/api/watchids")), pack: window.GM_CONFIG?.packUrl || "", t: tx, lang: LANG, bans: (await api("/api/alertprefs")).bans }); }
   catch { /* sin tarea en segundo plano (navegador o APK antiguo) */ }
 }
 
@@ -3580,7 +3584,8 @@ async function notifyNewEvents() {
   try {
     const st = Runner ? await Runner.status().catch(() => null) : null;
     let last = Math.max(+(store("notifiedEvent") || 0), +(st?.lastEvent || 0));
-    const ev = (await api("/api/events")).filter((e) => +e.id && e.kind !== "price" && e.kind !== "wish");
+    const bans = (await api("/api/alertprefs")).bans;
+    const ev = (await api("/api/events")).filter((e) => +e.id && e.kind !== "price" && e.kind !== "wish" && (bans || !/^(ban|bans|unban)$/.test(e.kind)));
     const top = Math.max(0, ...ev.map((e) => +e.id));
     if (last) for (const e of ev.filter((x) => +x.id > last).sort((a, b) => a.id - b.id).slice(-6)) notifyLocal(e);
     store("notifiedEvent", String(Math.max(last, top)));

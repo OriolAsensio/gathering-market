@@ -1342,9 +1342,11 @@ const Engine = (() => {
   /** Para la tarea en segundo plano de Android: tus cartas (id o id+"f" si es foil) con su nombre. */
   // Cuándo avisar de una carta tuya (también la tarea en segundo plano): se aleja este % y estos céntimos de su precio de referencia.
   // Por defecto 10 % y 0,25 €: con 0,50 € casi ninguna carta de Pauper (la mayoría valen menos de 5 €) llegaba a avisar
-  const alertPrefs = () => ({ pct: user.prefs?.alertPct ?? 10, min: user.prefs?.alertMin ?? 25 });
-  function alertPrefsPost({ pct, min }) {
+  // bans: avisar (notificación) de baneos, desbaneos y fechas de anuncio; next_bans: próximo anuncio de Wizards
+  const alertPrefs = () => ({ pct: user.prefs?.alertPct ?? 10, min: user.prefs?.alertMin ?? 25, bans: user.prefs?.alertBans ?? true, next_bans: VERSION?.next_bans || null });
+  function alertPrefsPost({ pct, min, bans }) {
     const p = (user.prefs ||= {});
+    if (bans != null) p.alertBans = !!bans;
     if (pct != null) p.alertPct = Math.max(1, Math.min(100, +pct || 10));
     if (min != null) p.alertMin = Math.max(0, Math.min(10000, Math.round(+min) || 0));
     saveUser();

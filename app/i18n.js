@@ -15,6 +15,9 @@ const LANG = (() => {
 
 const EXACT = [
   // Añadidos 2026-11-25: orden de cartas y textos que faltaban
+  ["Próximo anuncio de baneos:", "Next ban announcement:", "Proper anunci de prohibicions:"],
+  ["aún sin fecha", "no date yet", "encara sense data"],
+  ["Avisarme cuando se anuncien baneos y desbaneos (todos los formatos, también Commander), con qué ha cambiado", "Notify me when bans and unbans are announced (every format, Commander too), with what changed", "Avisa'm quan s'anunciïn prohibicions i desprohibicions (tots els formats, també Commander), amb què ha canviat"],
   ["Reportar un fallo", "Report a bug", "Informar d'un error"],
   ["Cuenta qué ha pasado y dónde (pestaña, botón…). Puedes añadir hasta 3 capturas. Se envía también qué móvil o navegador usas y la versión de la app, para encontrar el fallo. No pongas datos personales.", "Tell what happened and where (tab, button…). You can add up to 3 screenshots. Your phone or browser and the app version are sent too, to find the bug. Don't include personal data.", "Explica què ha passat i on (pestanya, botó…). Pots afegir fins a 3 captures. També s'envia quin mòbil o navegador fas servir i la versió de l'app, per trobar l'error. No hi posis dades personals."],
   ["¿Qué ha fallado?", "What went wrong?", "Què ha fallat?"],
