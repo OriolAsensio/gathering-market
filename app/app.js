@@ -2399,7 +2399,7 @@ views.alerts = async () => {
 async function alertSettings(box) {
   const p = await api("/api/alertprefs");
   const PCTS = [5, 10, 15, 20, 30], MINS = [10, 25, 50, 100, 200, 500];
-  const nb = p.next_bans ? new Date(`${p.next_bans}T12:00:00`).toLocaleDateString(DATE_LOCALE(), { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "";
+  const nb = p.next_bans && p.next_bans >= new Date().toISOString().slice(0, 10) ? new Date(`${p.next_bans}T12:00:00`).toLocaleDateString(DATE_LOCALE(), { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "";
   box.innerHTML = `<div class="warn">${ico("calendar")}<span><b>Próximo anuncio de baneos:</b> ${nb ? esc(nb) : "aún sin fecha"}</span></div>
     <label class="toggle" style="margin:4px 0 10px"><input type="checkbox" id="al-bans" ${p.bans ? "checked" : ""}> ${ico("bell")}Avisarme cuando se anuncien baneos y desbaneos (todos los formatos, también Commander), con qué ha cambiado</label>
     <div class="sub"><b>Avísame de mis cartas</b> (aunque la app esté cerrada) cuando suban o bajen</div>
