@@ -15,6 +15,7 @@ const LANG = (() => {
 
 const EXACT = [
   // Añadidos 2026-11-25: orden de cartas y textos que faltaban
+  ["Ver los artes de todos los idiomas", "See the arts in every language", "Veure els arts de tots els idiomes"],
   ["Próximo anuncio de baneos:", "Next ban announcement:", "Proper anunci de prohibicions:"],
   ["aún sin fecha", "no date yet", "encara sense data"],
   ["Avisarme cuando se anuncien baneos y desbaneos (todos los formatos, también Commander), con qué ha cambiado", "Notify me when bans and unbans are announced (every format, Commander too), with what changed", "Avisa'm quan s'anunciïn prohibicions i desprohibicions (tots els formats, també Commander), amb què ha canviat"],

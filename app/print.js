@@ -59,6 +59,14 @@ const Print = (() => {
   // Ediciones con otro nombre (Secret Lair de Hatsune Miku, Godzilla, Street Fighter…): Scryfall las encuentra por ese nombre
   const norm = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const altLabel = (c) => c.flavor_name || c.card_faces?.[0]?.flavor_name || c.printed_name || "";
+  // Foil especial (Fracture, Rainbow, Etched…): en el selector se ve con su nombre para distinguirlo de la normal
+  const FOIL_NAMES = { textured: "Textured Foil", serialized: "Serialized", neonink: "Neon Ink", gilded: "Gilded Foil", oilslick: "Oil Slick",
+    stepandcompleat: "Step-and-Compleat", doublerainbow: "Double Rainbow", invisibleink: "Invisible Ink" };
+  const foilLabel = (c) => {
+    const t = (c.promo_types || []).find((x) => FOIL_NAMES[x] || x.endsWith("foil"));
+    if (t) return FOIL_NAMES[t] || `${t[0].toUpperCase()}${t.slice(1, -4)} Foil`;
+    return (c.finishes || []).length === 1 && c.finishes[0] === "etched" ? "Etched Foil" : "";
+  };
   function addPrint(c, n = 1) {
     const img = imgOf(c), ex = list.find((x) => x.name === c.name && x.img === img && !x.token);
     if (ex) ex.n += n; else list.push({ name: c.name, n, img, pid: c.id });
@@ -153,17 +161,19 @@ const Print = (() => {
         const paint = (alts) => {
           if (e.target.value.trim() !== q) return;
           box.innerHTML = res.map((r) => `<button class="item" data-add="${esc(r.name)}"><img class="thumb" src="${esc(r.image || "")}" alt=""><div class="item-main"><div class="item-title">${esc(r.name)}</div></div><div class="item-side">${ico("plus")}</div></button>`).join("")
-            + alts.map((c, i) => `<button class="item" data-alt="${i}"><img class="thumb" src="${esc(imgOf(c))}" alt=""><div class="item-main"><div class="item-title">${esc(altLabel(c))}</div><div class="item-meta">${esc(c.name)} · ${esc(c.set.toUpperCase())} #${esc(c.collector_number)}</div></div><div class="item-side">${ico("plus")}</div></button>`).join("")
+            + alts.map((c, i) => `<button class="item" data-alt="${i}"><img class="thumb" src="${esc(imgOf(c))}" alt=""><div class="item-main"><div class="item-title">${esc(altLabel(c) || c.name)}</div><div class="item-meta">${altLabel(c) ? `${esc(c.name)} · ` : ""}${esc(c.set.toUpperCase())} #${esc(c.collector_number)}${c.released_at > new Date().toISOString().slice(0, 10) ? ` · ${t("spoiler")}` : ""}</div></div><div class="item-side">${ico("plus")}</div></button>`).join("")
             || `<div class="hint">No la encuentro.</div>`;
           box.querySelectorAll("[data-add]").forEach((b) => (b.onclick = async () => { await addCards([[b.dataset.add, 1]]); toast(`${b.dataset.add} añadida`); view(); }));
-          box.querySelectorAll("[data-alt]").forEach((b) => (b.onclick = () => { const c = alts[+b.dataset.alt]; addPrint(c); toast(`${altLabel(c)} añadida`); view(); }));
+          box.querySelectorAll("[data-alt]").forEach((b) => (b.onclick = () => { const c = alts[+b.dataset.alt]; addPrint(c); toast(`${altLabel(c) || c.name} añadida`); view(); }));
         };
         paint([]);
         if (q.length < 3) return;
         try {
           const r = await fetch(`https://api.scryfall.com/cards/search?unique=prints&include_extras=true&include_variations=true&q=${encodeURIComponent(q)}`);
           const k = norm(q);
-          const alts = r.ok ? (await r.json()).data.filter((c) => imgOf(c) && norm(altLabel(c)).includes(k)).slice(0, 8) : [];
+          // nombres alternativos (Secret Lair…) y cartas que la app aún no tiene (spoilers de colecciones que no han salido)
+          const known = new Set(res.map((x) => norm(x.name))), seen = new Set();
+          const alts = r.ok ? (await r.json()).data.filter((c) => imgOf(c) && c.layout !== "art_series" && (norm(altLabel(c)).includes(k) || (norm(c.name).includes(k) && !known.has(norm(c.name)) && !seen.has(c.name) && seen.add(c.name)))).slice(0, 8) : [];
           paint(alts);
         } catch { /* sin internet: solo las de la app */ }
       }, 250);
@@ -299,7 +309,7 @@ const Print = (() => {
           if (!r.ok) break;
           const j = await r.json();
           cards.push(...j.data.filter((c) => imgOf(c) && c.layout !== "art_series" && c.name.split(" // ")[0] === x.name.split(" // ")[0])
-            .map((c) => ({ id: c.id, img: imgOf(c), label: `${c.set.toUpperCase()} #${c.collector_number}${altLabel(c) ? ` · ${altLabel(c)}` : ""}${artPick.lang === "any" ? ` · ${c.lang.toUpperCase()}` : ""}` })));
+            .map((c) => ({ id: c.id, img: imgOf(c), label: `${c.set.toUpperCase()} #${c.collector_number}${foilLabel(c) ? ` · ${foilLabel(c)}` : ""}${altLabel(c) ? ` · ${altLabel(c)}` : ""}${artPick.lang === "any" ? ` · ${c.lang.toUpperCase()}` : ""}` })));
           url = j.has_more && j.next_page;
           if (url) await new Promise((ok) => setTimeout(ok, 100));  // Scryfall pide ~10 peticiones por segundo como mucho
         }
@@ -311,6 +321,11 @@ const Print = (() => {
       box.innerHTML = cards.map((c) => `<button class="art ${x.img === c.img ? "on" : ""}" data-img="${esc(c.img)}" data-id="${esc(c.id)}"><img loading="lazy" src="${esc(c.img)}" alt=""><span>${esc(c.label)}</span></button>`).join("")
         || `<div class="hint">No hay ${artPick.kind ? "artes de ese tipo" : "imágenes"} de esta carta en ${esc(LANGS.find((l) => l[0] === artPick.lang)[1].toLowerCase())}.</div>`;
       // Tocar: se ve en grande arriba (para leer el texto y ver la calidad); «Usar este arte» lo elige
+      // En un idioma solo salen las ediciones impresas en él (en español, pocas): atajo para verlas todas
+      if (!["any", "gio"].includes(artPick.lang)) {
+        box.insertAdjacentHTML("beforeend", `<button class="btn block" id="pr-anylang" style="grid-column:1/-1">${ico("globe")}Ver los artes de todos los idiomas</button>`);
+        $("#pr-anylang", box).onclick = () => { artPick.lang = "any"; $("#pr-lang", body).value = "any"; draw(); };
+      }
       box.querySelectorAll("[data-img]").forEach((b) => (b.onclick = () => {
         $("#pr-bigimg", body).src = big(b.dataset.img);
         $("#pr-biglabel", body).textContent = b.querySelector("span").textContent;
