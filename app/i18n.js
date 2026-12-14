@@ -15,6 +15,15 @@ const LANG = (() => {
 
 const EXACT = [
   // Añadidos 2026-11-25: orden de cartas y textos que faltaban
+  ["Reportar un fallo", "Report a bug", "Informar d'un error"],
+  ["Cuenta qué ha pasado y dónde (pestaña, botón…). Puedes añadir hasta 3 capturas. Se envía también qué móvil o navegador usas y la versión de la app, para encontrar el fallo. No pongas datos personales.", "Tell what happened and where (tab, button…). You can add up to 3 screenshots. Your phone or browser and the app version are sent too, to find the bug. Don't include personal data.", "Explica què ha passat i on (pestanya, botó…). Pots afegir fins a 3 captures. També s'envia quin mòbil o navegador fas servir i la versió de l'app, per trobar l'error. No hi posis dades personals."],
+  ["¿Qué ha fallado?", "What went wrong?", "Què ha fallat?"],
+  ["Añadir captura", "Add screenshot", "Afegir captura"],
+  ["Enviado", "Sent", "Enviat"],
+  ["Gracias: con esto se puede encontrar y arreglar el fallo.", "Thanks: with this the bug can be found and fixed.", "Gràcies: amb això es pot trobar i arreglar l'error."],
+  ["Cuenta qué ha fallado", "Tell what went wrong", "Explica què ha fallat"],
+  ["No se ha podido enviar: prueba más tarde", "Couldn't send it: try again later", "No s'ha pogut enviar: prova-ho més tard"],
+  ["Enviar", "Send", "Enviar"],
   ["Hay una versión nueva de la app", "There's a new version of the app", "Hi ha una versió nova de l'app"],
   ["Exhibición", "Exhibition", "Exhibició"],
   ["Básico", "Core", "Bàsic"],

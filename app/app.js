@@ -3136,7 +3136,8 @@ async function profileSheet() {
     <div class="row-btns"><button class="btn" id="pf-mox">${ico("export")}Para Moxfield</button><button class="btn" id="pf-mana">${ico("export")}Para ManaBox</button></div>
     <button class="btn block" id="pf-json" style="margin-top:8px">${ico("save")}Copia completa (para otro móvil)</button>
     <label class="btn block" for="pf-restore" style="margin-top:8px">${ico("refresh")}Restaurar una copia completa</label><input type="file" id="pf-restore" accept=".json,application/json" hidden>
-    <div class="row-btns" style="margin-top:14px"><button class="btn" id="pf-privacy">Privacidad</button><button class="btn" id="pf-credits">Créditos</button></div>`;
+    <div class="row-btns" style="margin-top:14px"><button class="btn" id="pf-privacy">Privacidad</button><button class="btn" id="pf-credits">Créditos</button></div>
+    <button class="btn block" id="pf-bug" style="margin-top:8px">${ico("bug")}Reportar un fallo</button>`;
   body.querySelectorAll("[data-set]").forEach((b) => (b.onclick = () => setSheet(b.dataset.set)));
   bindAccountForm(body, profileSheet);
   $("#pf-lock", body)?.addEventListener("change", async (e) => {
@@ -3165,6 +3166,7 @@ async function profileSheet() {
   const day = new Date().toISOString().slice(0, 10);
   $("#pf-import", body).onclick = importSheet;
   $("#pf-credits", body).onclick = creditsSheet;
+  $("#pf-bug", body).onclick = bugSheet;
   $("#pf-privacy", body).onclick = privacySheet;
   $("#pf-csv", body).onclick = async () => {
     const r = await api("/api/exportcsv");
@@ -3429,6 +3431,40 @@ async function boot() {
   syncRunner();
   Cloud.sync().then((r) => { if (r === "pulled") { cid = 1; store("cid", "1"); loadSummary(); render(); toast("Datos actualizados desde tu cuenta"); } })
     .catch(() => toast("Sin conexión con la nube: se guardará cuando vuelva"));
+}
+
+// ---------- reportar un fallo: texto, hasta 3 capturas y datos del móvil o del navegador (supabase/bugs.sql) ----------
+function bugSheet() {
+  const shots = [];  // capturas reducidas (JPEG en base64)
+  const body = openSheet(`<h3>${ico("bug")}Reportar un fallo</h3>
+    <div class="hint">Cuenta qué ha pasado y dónde (pestaña, botón…). Puedes añadir hasta 3 capturas. Se envía también qué móvil o navegador usas y la versión de la app, para encontrar el fallo. No pongas datos personales.</div>
+    <textarea class="search" id="bg-text" rows="5" maxlength="4000" placeholder="¿Qué ha fallado?"></textarea>
+    <div class="row-btns" style="margin-top:8px"><label class="btn">${ico("image")}Añadir captura<input type="file" id="bg-img" accept="image/*" multiple hidden></label></div>
+    <div class="grid" id="bg-shots"></div>
+    <button class="btn block primary" id="bg-send" style="margin-top:10px">Enviar</button>`);
+  const paint = () => { $("#bg-shots", body).innerHTML = shots.map((src, i) => `<button class="gcard" data-rm="${i}"><img src="${src}" alt=""><span class="num-tag">${ico("close")}</span></button>`).join("");
+    body.querySelectorAll("[data-rm]").forEach((b) => (b.onclick = () => { shots.splice(+b.dataset.rm, 1); paint(); })); };
+  // cada captura, a 1000 px y JPEG: así pesa poco
+  const shrink = (file) => new Promise((ok, no) => { const im = new Image(); im.onload = () => { const k = Math.min(1, 1000 / Math.max(im.width, im.height));
+    const c = Object.assign(document.createElement("canvas"), { width: Math.round(im.width * k), height: Math.round(im.height * k) });
+    c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL("image/jpeg", 0.7)); }; im.onerror = no; im.src = URL.createObjectURL(file); });
+  $("#bg-img", body).onchange = async (e) => { for (const f of [...e.target.files].slice(0, 3 - shots.length)) shots.push(await shrink(f).catch(() => null)); shots.splice(0, shots.length, ...shots.filter(Boolean)); paint(); };
+  $("#bg-send", body).onclick = async () => {
+    const text = $("#bg-text", body).value.trim();
+    if (text.length < 3) return toast("Cuenta qué ha fallado");
+    const cfg = window.GM_SUPABASE || {};
+    const device = { platform: Native ? "apk" : "web", ua: navigator.userAgent, app: window.GM_CONFIG?.appVersion || "web", lang: LANG,
+      screen: `${screen.width}x${screen.height}@${devicePixelRatio}`, url: location.hash, data_day: Engine.day };
+    let user = "";
+    try { user = JSON.parse(localStorage.getItem("cloud") || "null")?.user || ""; } catch { /* sin cuenta */ }
+    $("#bg-send", body).disabled = true;
+    try {
+      const r = await fetch(`${cfg.url.replace(/\/$/, "")}/rest/v1/rpc/gm_report`, { method: "POST", headers: { apikey: cfg.key, "Content-Type": "application/json" },
+        body: JSON.stringify({ p_text: text, p_images: shots, p_device: device, p_user: user }) });
+      if (!r.ok) throw new Error(await r.text());
+      body.innerHTML = `<h3>${ico("check")}Enviado</h3><div class="hint">Gracias: con esto se puede encontrar y arreglar el fallo.</div><button class="btn block primary" onclick="closeSheet()">Cerrar</button>`;
+    } catch { $("#bg-send", body).disabled = false; toast("No se ha podido enviar: prueba más tarde"); }
+  };
 }
 
 // ---------- créditos: de dónde sale todo lo que usa la app ----------
