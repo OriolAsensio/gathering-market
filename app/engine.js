@@ -1635,7 +1635,9 @@ const Engine = (() => {
     for (const [pi, n] of sp.counts) {
       const oi = P[pi][1], use = Math.min(n, qty.get(oi) || 0), missing = n - use;
       qty.set(oi, (qty.get(oi) || 0) - use);
-      if (missing) adds.push([P[pi][0], missing, pi]);
+      // El mazo normal no trae los foils especiales (Ripple, Surge…: son del coleccionista): la misma carta de esa colección sin ellos
+      const plain = P[pi][6] ? printsOf[oi].find((x) => P[x][2] === P[pi][2] && !P[x][6]) ?? pi : pi;
+      if (missing) adds.push([P[plain][0], missing, plain]);
     }
     let changed = 0;
     const completed = completing(id, adds.map((a) => a[2]), () => { for (const [cid, n] of adds) { addCard(id, cid, false, n); changed += n; } });
