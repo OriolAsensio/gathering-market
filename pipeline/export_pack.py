@@ -38,6 +38,21 @@ def dump(path, data):
 
 
 
+def fix_date(d, today=None):
+    """MTGTop8 a veces tiene el año mal (09/12/27 publicado en 2026): una fecha futura pasa al año actual."""
+    today = today or datetime.now(timezone.utc).date()
+    try:
+        dd, mm, yy = (int(x) for x in d.split("/"))
+        if (2000 + yy, mm, dd) > (today.year, today.month, today.day):
+            return f"{dd:02d}/{mm:02d}/{today.year % 100:02d}"
+    except (ValueError, AttributeError):
+        pass
+    return d
+
+
+assert fix_date("09/12/27", datetime(2026, 12, 15).date()) == "09/12/26" and fix_date("09/12/26", datetime(2026, 12, 15).date()) == "09/12/26"
+
+
 def tier_of(share):
     """Tier por cuota del meta (MTGTop8): 1 si ≥ 6 %, 2 si ≥ 2,5 %, si no 3."""
     if share is None:
@@ -189,9 +204,14 @@ def main(out=None):
         if len(lists) >= 2 and fmt not in SINGLETON and cat != "Rogue":
             base = base_list(lists)
         entry = dict(id=deck_id, format=fmt, archetype=html.unescape(arch), category=cat, share=share, tier=tier_of(share) if cat != "Rogue" else None,
-                     player=html.unescape(d[0] or ""), event=html.unescape(d[1] or ""), result=d[2], date=d[3], cards=[list(c) for c in cards])
+                     player=html.unescape(d[0] or ""), event=html.unescape(d[1] or ""), result=d[2], date=fix_date(d[3]), cards=[list(c) for c in cards])
         if base:
             entry.update(cards=base, base=len(lists), player="", result="", event=f"Lista base: lo habitual en {len(lists)} listas de torneo")
+        twin = next((e for e in meta if e["format"] == fmt and e["archetype"].lower() == entry["archetype"].lower()), None)
+        if twin:  # MTGTop8 a veces repite el arquetipo con otra mayúscula («Slimefoot And Squee» / «and»): uno solo
+            twin["share"] = round((twin["share"] or 0) + (share or 0), 1)
+            twin["tier"] = tier_of(twin["share"]) if twin["tier"] else None
+            continue
         meta.append(entry)
     # Formatos sin meta de torneo (Dandân, Value Vintage…): mazos de ejemplo escritos a mano.
     examples = json.loads((ROOT / "pipeline" / "example_decks.json").read_text(encoding="utf-8"))

@@ -240,16 +240,15 @@ def main(force: bool = False):
         # Precios estimados (la app los marca con «≈»)
         conn.execute("CREATE TABLE IF NOT EXISTS price_est (card_id TEXT PRIMARY KEY, day TEXT, src TEXT)")
         rate, est = rate_now, []
+        def guess(g, foil, usd_c):  # cada acabado por separado: hay cartas normal+foil con solo usd_foil
+            v = market_avg(g, foil) if g else None
+            return (cents(v), "cardmarket") if v else ((cents(usd_c / 100 / rate), "usd") if usd_c else (None, None))
         for cid, key, finishes, usd, usd_foil in no_eur:
-            foil_only = "nonfoil" not in finishes
             g = guide.get(cm_of.get(key)) if guide else None
-            v = market_avg(g, foil_only) if g else None
-            src = "cardmarket"
-            if not v and (usd_foil if foil_only else usd):
-                v, src = (usd_foil if foil_only else usd) / 100 / rate, "usd"
-            if v:
-                eur_c = cents(v)
-                est.append((cid, day, None if foil_only else eur_c, eur_c if foil_only else None, usd, usd_foil, src))
+            e, s1 = guess(g, False, usd) if "nonfoil" in finishes else (None, None)
+            f, s2 = guess(g, True, usd_foil) if set(finishes) - {"nonfoil"} else (None, None)
+            if e or f:
+                est.append((cid, day, e, f, usd, usd_foil, s1 or s2))
         conn.executemany("INSERT OR REPLACE INTO prices VALUES (?,?,?,?,?,?)", [r[:6] for r in est])
         conn.executemany("INSERT OR REPLACE INTO price_est VALUES (?,?,?)", [(r[0], r[1], r[6]) for r in est])
         print(f"Precios estimados: {sum(r[6] == 'cardmarket' for r in est)} con la misma carta de Cardmarket, "
