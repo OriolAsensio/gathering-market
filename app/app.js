@@ -840,8 +840,8 @@ async function addSheet(candidates, opts = {}) {
       ${cands.length > 1 ? `<div class="hint">¿Cuál es? Toca la correcta:</div><div class="candidates">${cands.map((x, i) => `
         <button class="cand ${i === ci ? "on" : ""}" data-ci="${i}"><img src="${esc(x.printings[0]?.image)}" alt=""><span>${esc(x.name)}</span></button>`).join("")}</div>` : ""}
       ${opts.compact ? "" : `<img class="card-big" src="${esc(p.image)}" alt="${esc(c.name)}">`}
-      <div class="field"><label>Arte y edición: ${esc(p.set_name)} #${esc(p.number)}${p.fk ? ` · ${esc(p.fk)}` : ""} (${c.printings.length} versiones)</label>${artStrip(c.printings, p.id)}</div>
-      <div class="big-togs"><button class="big-tog ${foil ? "on" : ""}" id="add-foil" aria-pressed="${foil}">${ico("sparkle")}Foil</button>
+      <div class="field"><label>Arte y edición: ${esc(p.set_name)} #${esc(p.number)}${p.fk && foil ? ` · ${esc(p.fk)}` : ""} (${c.printings.length} versiones)</label>${artStrip(c.printings, p.id)}</div>
+      <div class="big-togs"><button class="big-tog ${foil ? "on" : ""}" id="add-foil" aria-pressed="${foil}">${ico("sparkle")}${p.fk ? esc(p.fk) : "Foil"}</button>
         <button class="big-tog ${proxy ? "on" : ""}" id="add-proxy" aria-pressed="${proxy}">${ico("file")}Proxy</button>
         <div class="stepper"><button data-q="-1">−</button><b class="num">${qty}</b><button data-q="1">+</button></div></div>
       <div class="field"><label>¿Alterada?</label><div class="big-togs" id="add-alter">${[["", "Normal"], ["firma", "Firmada"], ["arte", "Arte propio"], ["ambas", "Las dos"]]

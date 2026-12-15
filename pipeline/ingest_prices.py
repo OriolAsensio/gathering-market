@@ -89,6 +89,7 @@ def legal_status(conn):
 
 
 PRICE_GUIDE = "https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_1.json"
+PRODUCTS = "https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_1.json"
 
 
 def market_avg(g, foil=False):
@@ -156,6 +157,27 @@ def load_guide():
         return {}
 
 
+def etched_twins(wanted, mapped, products, guide):
+    """Cardmarket vende la versión grabada de una carta normal+etched como OTRO producto (Fellwar Stone SLD 708:
+    687428 normal, 687472 grabada) y Scryfall solo enlaza el normal. Gemelo = mismo nombre y expansión, sin carta de
+    Scryfall que lo use y con precio foil. Devuelve {id de carta: precio}; si hay 0 o varios candidatos, nada."""
+    info = {p["idProduct"]: (p.get("name"), p.get("idExpansion")) for p in products}
+    by = {}
+    for pid, ne in info.items():
+        if pid not in mapped:
+            by.setdefault(ne, []).append(pid)
+    out = {}
+    for cid, cm in wanted:
+        twins = [t for t in by.get(info.get(cm), []) if guide.get(t) and market_avg(guide[t], True)]
+        if len(twins) == 1:
+            out[cid] = market_avg(guide[twins[0]], True)
+    return out
+
+
+assert etched_twins([("c", 1)], {1, 3}, [{"idProduct": i, "name": "X", "idExpansion": 9} for i in (1, 2, 3)],
+                    {2: {"avg7-foil": 21.85}, 3: {"avg-foil": 11.6}}) == {"c": 21.85}
+
+
 def main(force: bool = False):
     bulk = next(b for b in fetch_json(BULK_INDEX)["data"] if b["type"] == "default_cards")
     day = bulk["updated_at"][:10]
@@ -181,7 +203,7 @@ def main(force: bool = False):
     card_batch, price_batch = [], []
     # Impresiones sin precio en euros (p. ej. Secret Lair «1535★», solo foil: Cardmarket la vende dentro del producto de la
     # normal y Scryfall no le da euros). Se estiman al final: 1) la misma carta de la colección en Cardmarket; 2) dólares.
-    cm_of, no_eur, foils = {}, [], []
+    cm_of, no_eur, foils, etched, mapped = {}, [], [], [], set()
     rate_now = usd_per_eur()
 
     def flush():
@@ -213,9 +235,14 @@ def main(force: bool = False):
             eur = market_avg(g) if g and p.get("eur") else p.get("eur")  # solo donde Scryfall también tiene precio normal
             eur_foil = market_avg(g, True) if g and p.get("eur_foil") else p.get("eur_foil")
             fin = c.get("finishes") or []
+            if c.get("cardmarket_id"):
+                mapped.add(c["cardmarket_id"])
             if not eur_foil and "etched" in fin and "foil" not in fin:
-                # normal + grabada (Fellwar Stone SLD 708): Cardmarket vende la grabada como el foil de ese producto
-                eur_foil = (market_avg(g, True) if g else None) or (float(p["usd_etched"]) / rate_now if p.get("usd_etched") else None)
+                # normal + grabada: de momento en dólares; abajo se cambia por el producto gemelo de Cardmarket.
+                # (El foil del producto normal NO vale: son 4 anuncios mal puestos, 9,25 € frente a 21,85 €.)
+                eur_foil = float(p["usd_etched"]) / rate_now if p.get("usd_etched") else None
+                if c.get("cardmarket_id") and "nonfoil" in fin:
+                    etched.append((c["id"], c["cardmarket_id"]))
             row = (c["id"], day, cents(eur or p.get("eur")), cents(eur_foil or p.get("eur_foil")),
                    cents(p.get("usd")), cents(p.get("usd_foil")))
             fk = foil_kind(c)
@@ -232,6 +259,14 @@ def main(force: bool = False):
             if len(card_batch) >= 5000:
                 flush()
         flush()
+        if etched and guide:
+            try:
+                twin = etched_twins(etched, mapped, fetch_json(PRODUCTS)["products"], guide)
+                conn.executemany("UPDATE prices SET eur_foil = ? WHERE card_id = ? AND day = ?",
+                                 [(cents(v), cid, day) for cid, v in twin.items()])
+                print(f"Grabadas con su propio producto de Cardmarket: {len(twin)} de {len(etched)}.")
+            except Exception as e:  # noqa: BLE001 - sin catálogo se quedan con el precio en dólares
+                print(f"Catálogo de Cardmarket no disponible ({e}).")
 
         conn.execute("DELETE FROM card_foil")
         conn.executemany("INSERT OR REPLACE INTO card_foil VALUES (?,?)", foils)
