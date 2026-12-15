@@ -51,8 +51,9 @@ def card_row(c: dict):
         oracle_text = "\n//\n".join(f.get("oracle_text", "") for f in faces)
     images = c.get("image_uris") or (faces[0].get("image_uris") if faces else None) or {}
     return (
-        c["id"], c.get("oracle_id"), c["name"], c["set"], c.get("set_name"),
-        c.get("collector_number"), c.get("rarity"), c.get("type_line"), oracle_text,
+        # Cartas reversibles (Secret Lair «X // X»): sin tipo ni oracle_id arriba, solo en cada cara; sin esto se quedaban fuera
+        c["id"], c.get("oracle_id") or (faces[0].get("oracle_id") if faces else None), c["name"], c["set"], c.get("set_name"),
+        c.get("collector_number"), c.get("rarity"), c.get("type_line") or (faces[0].get("type_line") if faces else None), oracle_text,
         c.get("mana_cost") or (faces[0].get("mana_cost") if faces else None), c.get("cmc"),
         "".join(c.get("color_identity", [])), ",".join(c.get("keywords", [])),
         c.get("released_at"), c.get("edhrec_rank"), int(bool(c.get("reprint"))),
@@ -140,7 +141,8 @@ def foil_kind(c: dict) -> str:
             return FOIL_KINDS[t]
         if t.endswith("foil"):  # los nuevos que vayan saliendo
             return t[:-4].replace("-", " ").title() + " Foil"
-    return "Etched Foil" if (c.get("finishes") or []) == ["etched"] else ""
+    fin = c.get("finishes") or []
+    return "Etched Foil" if "etched" in fin and "foil" not in fin else ""  # grabada: su «foil» es la versión etched
 
 
 assert foil_kind({"promo_types": ["fracturefoil"]}) == "Fracture Foil" and foil_kind({"finishes": ["etched"]}) == "Etched Foil"
@@ -164,6 +166,8 @@ def main(force: bool = False):
     missing_legal = conn.execute("SELECT 1 FROM cards WHERE legal IS NULL OR legal = '' LIMIT 1").fetchone()
     conn.execute("CREATE TABLE IF NOT EXISTS card_foil (card_id TEXT PRIMARY KEY, kind TEXT)")
     missing_legal = missing_legal or not conn.execute("SELECT 1 FROM card_foil LIMIT 1").fetchone()  # tabla nueva (2026-12-14): llenarla ya
+    # cartas reversibles guardadas sin tipo (antes del arreglo del 2026-12-15): volver a bajar el día para completarlas
+    missing_legal = missing_legal or conn.execute("SELECT 1 FROM cards WHERE type_line IS NULL LIMIT 1").fetchone()
     if not force and not missing_legal and conn.execute("SELECT 1 FROM ingests WHERE day = ?", (day,)).fetchone():
         print(f"El día {day} ya está guardado. Usa --force para repetirlo.")
         return
@@ -178,6 +182,7 @@ def main(force: bool = False):
     # Impresiones sin precio en euros (p. ej. Secret Lair «1535★», solo foil: Cardmarket la vende dentro del producto de la
     # normal y Scryfall no le da euros). Se estiman al final: 1) la misma carta de la colección en Cardmarket; 2) dólares.
     cm_of, no_eur, foils = {}, [], []
+    rate_now = usd_per_eur()
 
     def flush():
         conn.executemany(
@@ -207,6 +212,10 @@ def main(force: bool = False):
             g = guide.get(c.get("cardmarket_id")) if guide else None
             eur = market_avg(g) if g and p.get("eur") else p.get("eur")  # solo donde Scryfall también tiene precio normal
             eur_foil = market_avg(g, True) if g and p.get("eur_foil") else p.get("eur_foil")
+            fin = c.get("finishes") or []
+            if not eur_foil and "etched" in fin and "foil" not in fin:
+                # normal + grabada (Fellwar Stone SLD 708): Cardmarket vende la grabada como el foil de ese producto
+                eur_foil = (market_avg(g, True) if g else None) or (float(p["usd_etched"]) / rate_now if p.get("usd_etched") else None)
             row = (c["id"], day, cents(eur or p.get("eur")), cents(eur_foil or p.get("eur_foil")),
                    cents(p.get("usd")), cents(p.get("usd_foil")))
             fk = foil_kind(c)
@@ -230,7 +239,7 @@ def main(force: bool = False):
 
         # Precios estimados (la app los marca con «≈»)
         conn.execute("CREATE TABLE IF NOT EXISTS price_est (card_id TEXT PRIMARY KEY, day TEXT, src TEXT)")
-        rate, est = usd_per_eur(), []
+        rate, est = rate_now, []
         for cid, key, finishes, usd, usd_foil in no_eur:
             foil_only = "nonfoil" not in finishes
             g = guide.get(cm_of.get(key)) if guide else None

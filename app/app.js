@@ -242,6 +242,8 @@ function tourSheet(t) {
 }
 // Compartir la web (también desde la app de Android: se comparte el enlace de la web)
 $("#share-btn").innerHTML = ico("share");
+$("#bug-btn").innerHTML = ico("bug");
+$("#bug-btn").onclick = () => bugSheet();
 // En el APK: botón para abrir la web de la app en el navegador (en la web no hace falta)
 $("#web-btn").innerHTML = ico("globe");
 $("#web-btn").hidden = !window.Capacitor?.isNativePlatform?.();
@@ -629,7 +631,7 @@ views.collection = async () => {
     v.querySelectorAll("#col-pip button").forEach((b) => (b.onclick = () => { store("colPip", pip === b.dataset.pip ? "" : b.dataset.pip); draw(); }));
     const page = sortCards(shown.filter((c) => pipOk(c, pip)), by).slice(0, limit);
     const list = mode === "grid" ? `<div class="grid">${page.map((c) => tile(c, (c.foil || c.alter || c.lang !== "en" ? `<span class="num-tag">${[c.lang !== "en" ? esc(c.lang.toUpperCase()) : "", c.foil ? "Foil" : "", c.alter ? ico("alter") : ""].filter(Boolean).join(" ")}</span>` : "")
-      + (c.proxy ? `<span class="proxy-tag">PROXY${c.proxy < c.qty ? ` ×${c.proxy}` : ""}</span>` : "") + (c.fk ? `<span class="fk-tag">${esc(c.fk)}</span>` : ""))).join("")}</div>`
+      + (c.proxy ? `<span class="proxy-tag">PROXY${c.proxy < c.qty ? ` ×${c.proxy}` : ""}</span>` : "") + (c.fk && c.foil ? `<span class="fk-tag">${esc(c.fk)}</span>` : ""))).join("")}</div>`
       : `<div class="list">${page.map((c) => `
       <button class="item" data-row="${esc(c.key)}">
         <img class="thumb" loading="lazy" src="${esc(c.image)}" alt="">
@@ -714,7 +716,7 @@ const CARD_LANG_NAMES = { en: "Inglés", es: "Español", fr: "Francés", de: "Al
 function cardSheet(c) {
   const body = openSheet(`
     <h3>${esc(c.name)}</h3>
-    <div class="sub">${esc(c.set_name)} · #${esc(c.number)} ${c.foil ? "· Foil" : ""}${c.fk ? ` <span class="chip gold">${esc(c.fk)}</span>` : ""}</div>
+    <div class="sub">${esc(c.set_name)} · #${esc(c.number)} ${c.foil ? "· Foil" : ""}${c.fk && c.foil ? ` <span class="chip gold">${esc(c.fk)}</span>` : ""}</div>
     <img class="card-big" src="${esc(c.image)}" alt="${esc(c.name)}">
     <div class="stats">
       <div class="stat"><b>${c.est && c.eur != null ? "≈ " : ""}${euro(c.eur)}</b><span>Precio unidad</span></div>
@@ -857,7 +859,7 @@ async function addSheet(candidates, opts = {}) {
       </div>`;
     $(".art.on", body)?.scrollIntoView({ inline: "center", block: "nearest" });
     body.querySelectorAll("[data-ci]").forEach((b) => (b.onclick = () => { ci = +b.dataset.ci; pid = defaultPrint(cands[ci]); draw(); }));
-    body.querySelectorAll("[data-pid]").forEach((b) => (b.onclick = () => { pid = b.dataset.pid; const np = c.printings.find((x) => x.id === pid); if (np?.fk) foil = true; draw(); }));
+    body.querySelectorAll("[data-pid]").forEach((b) => (b.onclick = () => { pid = b.dataset.pid; const np = c.printings.find((x) => x.id === pid); if (np?.fk && np.eur == null) foil = true; draw(); }));
     $("#add-foil", body).onclick = () => { foil = !foil; draw(); };
     $("#add-proxy", body).onclick = () => { proxy = !proxy; draw(); };
     body.querySelectorAll("[data-alt]").forEach((b) => (b.onclick = () => { alter = b.dataset.alt; draw(); }));
