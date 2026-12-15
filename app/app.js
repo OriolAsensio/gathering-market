@@ -231,6 +231,8 @@ function globalSearch() {
 }
 // Fechas en el idioma de la app (las traducciones no tocan los nombres de los meses)
 const DATE_LOCALE = () => ({ en: "en-GB", ca: "ca-ES" })[document.documentElement.lang] || "es-ES";
+const dmy = (d) => (/^\d{4}-\d\d-\d\d$/.test(d || "") ? new Date(`${d}T12:00`).toLocaleDateString(DATE_LOCALE(), { day: "2-digit", month: "2-digit", year: "2-digit" }) : d || "");  // ISO → 05/12/26, como las de MTGTop8
+const dm = (d) => (d ? new Date(`${d}T12:00`).toLocaleDateString(DATE_LOCALE(), { day: "numeric", month: "numeric" }) : "");  // 8/12, sin espacios (las reglas de i18n usan \S+)
 // Un torneo: su top con jugador y arquetipo; las listas que hay se abren (y se comparan con la lista base del meta)
 function tourSheet(t) {
   const fdate = (d) => (d ? new Date(d).toLocaleDateString(DATE_LOCALE(), { day: "numeric", month: "short", year: "numeric" }) : "");
@@ -891,7 +893,7 @@ async function addSheet(candidates, opts = {}) {
 // ---------- Mazos: los míos y el meta de Pauper ----------
 const deckCard = (d) => `
   <button class="item deck" data-id="${esc(d.id)}">
-    <div class="deck-head"><span class="deck-name">${d.tier ? `<span class="tier t${d.tier}">Tier ${d.tier}</span>` : ""}${esc(d.archetype)}</span>${d.share != null ? `<span class="share">${d.share}%</span>` : ""}${d.test ? `<span class="share">${d.games ? `${d.wins}/${d.games} ganadas` : "sin jugar"}</span>` : ""}</div>
+    <div class="deck-head"><span class="deck-name">${d.tier ? `<span class="tier t${d.tier}">Tier ${d.tier}</span>` : ""}${esc(d.archetype)}</span>${d.share != null ? `<span class="share">${String(d.share).replace(".", ",")}%</span>` : ""}${d.test ? `<span class="share">${d.games ? `${d.wins}/${d.games} ganadas` : "sin jugar"}</span>` : ""}</div>
     <div class="item-meta"><span class="chip">${esc(d.category)}</span>${euro(d.price)} el mazo
       ${d.result ? `· ${d.result === "1" ? `${ico("trophy")}Ganadora` : `${esc(d.result)}º`}${d.event ? ` en ${esc(d.event)}` : ""}` : ""}</div>
     <div class="thumbs">${d.thumbs.filter(Boolean).map((src) => `<img loading="lazy" src="${esc(src)}" alt="">`).join("")}</div>
@@ -1217,7 +1219,7 @@ async function deckSheet(id, keep = null) {
   const missing = d.cards.filter((c) => !c.basic && c.have < c.qty).map((c) => `${c.qty - c.have} ${c.name}`);
   body.innerHTML = `
     <h3>${esc(d.archetype)}</h3>${d.note && d.note !== g ? `<div class="hint">${esc(d.note).replace(/\n/g, "<br>")}</div>` : ""}
-    <div class="sub">${d.example ? `Mazo de ejemplo · ${esc(d.event)}` : d.mine ? esc(d.event) : d.base ? `${d.tier ? `Tier ${d.tier} · ` : ""}${esc(d.event)}` : `${esc(d.player)} · ${d.result === "1" ? `${ico("trophy")}Ganadora` : `${esc(d.result)}º`} en ${esc(d.event)} · ${esc(d.date)}`}</div>
+    <div class="sub">${d.example ? `Mazo de ejemplo · ${esc(d.event)}` : d.mine ? esc(d.event) : d.base ? `${d.tier ? `Tier ${d.tier} · ` : ""}${esc(d.event)}` : `${esc(d.player)} · ${d.result === "1" ? `${ico("trophy")}Ganadora` : `${esc(d.result)}º`} en ${esc(d.event)} · ${esc(dmy(d.date))}`}</div>
     <div class="stats">
       <div class="stat"><b>${euro(d.price)}</b><span>Precio del mazo</span></div>
       <div class="stat"><b>${d.owned_pct}%</b><span>Lo tienes</span></div>
@@ -1261,7 +1263,7 @@ async function deckSheet(id, keep = null) {
       <button class="btn block" id="tr-done" style="margin-top:8px">${ico("check")}Ya lo he probado</button>
       <div class="hint">Cuando no quieras probarlo más: te pregunta si lo pasas a Mis mazos (con sus resultados y lo que escribiste) o lo borras.</div>
       ${d.results.length ? `<div class="list" style="margin-top:8px">${d.results.map((r) => `<div class="item"><div class="item-main"><div class="item-title">${r.wins}/${r.games} ganadas${r.where ? ` · ${esc(r.where)}` : ""}</div>
-        <div class="item-meta">${esc(r.day)}${r.note ? ` · ${esc(r.note)}` : ""}</div></div></div>`).join("")}</div>` : ""}` : ""}
+        <div class="item-meta">${esc(dmy(r.day))}${r.note ? ` · ${esc(r.note)}` : ""}</div></div></div>`).join("")}</div>` : ""}` : ""}
     ${d.mine ? `<button class="btn block" id="deck-edit" style="margin-top:8px">${ico("edit")}Editar la lista</button>` : ""}
     <button class="btn block" id="deck-keep" style="margin-top:8px">${d.mine ? `${ico("trash")}Borrar de Mis mazos` : `${ico("star")}Guardar en Mis mazos`}</button>`;
   const tileD = (c) => {
@@ -1889,7 +1891,7 @@ async function builderSheet(seeds, startFormat, opts = {}) {
       api(`/api/sbplan?format=${format}&main=${enc(d.cards)}&side=${enc(d.sideboard)}`).then((plan) => {
         const rows = plan.filter((p) => p.in.length);
         $("#sb-plan", body).innerHTML = rows.length ? `<h2>Plan de banquillo</h2><div class="hint">Contra cada mazo top del meta: qué cartas del banquillo meter y cuáles del mazo sacar (lo mismo que hacen los jugadores de torneo).</div>
-          ${rows.map((p) => `<details class="guide"><summary>Contra ${esc(p.vs)}${p.share ? ` (${p.share}%)` : ""}</summary>
+          ${rows.map((p) => `<details class="guide"><summary>Contra ${esc(p.vs)}${p.share ? ` (${String(p.share).replace(".", ",")}%)` : ""}</summary>
             ${p.traits.length ? `<div class="hint">El rival ${p.traits.map(esc).join(", ")}.</div>` : ""}
             <p><b>Mete:</b> ${p.in.map((c) => `${c.n} ${esc(c.name)} <span class="sub">(${esc(c.why)})</span>`).join(", ")}</p>
             <p><b>Saca:</b> ${p.out.length ? p.out.map((c) => `${c.n} ${esc(c.name)} <span class="sub">(${esc(c.why)})</span>`).join(", ") : "lo más flojo en este enfrentamiento"}</p></details>`).join("")}` : "";
@@ -2168,10 +2170,10 @@ views.market = async () => {
     const m = await api(`/api/movers?scope=${state.marketScope}&days=${state.marketDays}&min=${state.marketScope === "collection" ? 0 : 0.5}`);
     const row = (i) => `<div class="mover" data-follow="${esc(i.name)}" data-pid="${esc(i.id || "")}"><span class="pct ${i.pct > 0 ? "up" : "down"}">${pct(i.pct)}</span><span class="n">${esc(i.name)}${i.set ? ` <span class="chip">${esc(i.set.toUpperCase())}</span>` : ""}</span><span class="from">${euro(i.old)} → <b>${euro(i.new)}</b></span></div>`;
     if (m.base === m.latest) {
-      $("#m-body").innerHTML = `<div class="empty"><strong>Acumulando historial</strong>Hay precios del ${esc(m.latest)}. Las subidas y bajadas aparecerán a partir de mañana, y la vista semanal en 7 días.</div>`;
+      $("#m-body").innerHTML = `<div class="empty"><strong>Acumulando historial</strong>Hay precios del ${dm(m.latest)}. Las subidas y bajadas aparecerán a partir de mañana, y la vista semanal en 7 días.</div>`;
       return;
     }
-    $("#m-body").innerHTML = `<div class="hint">Del ${esc(m.base)} al ${esc(m.latest)} · solo cartas de 0,50 € o más</div>
+    $("#m-body").innerHTML = `<div class="hint">Del ${dm(m.base)} al ${dm(m.latest)} · solo cartas de 0,50 € o más</div>
       <h2>${ico("up")}Suben</h2><div class="list">${m.up.map(row).join("") || '<div class="hint">Nada.</div>'}</div>
       <h2>${ico("down")}Bajan</h2><div class="list">${m.down.map(row).join("") || '<div class="hint">Nada.</div>'}</div>`;
     $("#m-body").querySelectorAll("[data-follow]").forEach((el) => (el.onclick = () => synergySheet(el.dataset.follow, el.dataset.pid)));
@@ -2186,7 +2188,7 @@ async function hotView(box) {
   box.innerHTML = skeleton(4);
   const r = await api("/api/hot");
   box.innerHTML = `<h2>${ico("fire")}Cartas hot de la semana</h2>
-    <div class="hint">Del ${esc(r.base)} al ${esc(r.latest)}. Cardmarket no publica cuántas copias se venden, así que aquí están las que más demanda tienen: suben esta semana (sin bajar ayer) y se juegan mucho en el meta de algún formato o en Commander.</div>
+    <div class="hint">Del ${dm(r.base)} al ${dm(r.latest)}. Cardmarket no publica cuántas copias se venden, así que aquí están las que más demanda tienen: suben esta semana (sin bajar ayer) y se juegan mucho en el meta de algún formato o en Commander.</div>
     ${r.items.length ? `<div class="list">${r.items.map((c, i) => `<div class="item hot" data-follow="${esc(c.name)}"><span class="hot-rank">${i + 1}</span><img class="thumb" loading="lazy" src="${esc(c.image || "")}" alt="">
       <div class="item-main"><div class="item-title">${esc(c.name)}${c.owned ? ` <span class="chip gold">La tienes ×${c.owned}</span>` : ""}</div><div class="item-meta">${c.why.map((w) => `<span class="chip">${esc(w)}</span>`).join("")}</div></div>
       <div class="item-side"><div class="price">${euro(c.eur)}</div><div class="up">${pct(c.pct)}</div></div></div>`).join("")}</div>`
@@ -2395,7 +2397,7 @@ views.alerts = async () => {
     <div class="seg" id="al-tab"><button data-t="price" class="${tab === "price" ? "on" : ""}">${ico("up")}Precios de cartas</button><button data-t="events" class="${tab === "events" ? "on" : ""}">${ico("trophy")}Baneos y eventos</button></div>
     ${tab === "price" ? `<div class="alert-set" id="al-set"></div>` : ""}
     <div class="hint">${tab === "price" ? "Cartas tuyas que suben o bajan mucho, cartas de los mazos top de Pauper que se mueven y cualquier carta que se dispara (más de un 25 % y 2 €)." : "Baneos de todos los formatos y la fecha del próximo anuncio, ganadores de torneos grandes (Paupergeddon, Super Pauper, RCQ, Mundial), colecciones nuevas y cambios en el meta."} Se revisan dos veces al día; en Android te llegan al móvil aunque la app esté cerrada.</div>
-    ${shown.length ? `<div class="list">${shown.map((e) => `<div class="event"><div class="t">${evTitle(e.title)}</div>${e.body ? `<div class="b">${esc(e.body).replace(/\n/g, "<br>")}</div>` : ""}<div class="d">${esc(e.day)}</div></div>`).join("")}</div>`
+    ${shown.length ? `<div class="list">${shown.map((e) => `<div class="event"><div class="t">${evTitle(e.title)}</div>${e.body ? `<div class="b">${esc(e.body).replace(/(\d+\.\d\d) €/g, (m, n) => euro(+n)).replace(/\n/g, "<br>")}</div>` : ""}<div class="d">${e.day ? new Date(`${e.day}T12:00`).toLocaleDateString(DATE_LOCALE(), { day: "numeric", month: "short", year: "numeric" }) : ""}</div></div>`).join("")}</div>`
       : `<div class="empty"><strong>Sin avisos todavía</strong>Cuando haya un baneo, una colección nueva o una carta tuya se mueva más de un 10%, aparecerá aquí y en el móvil.</div>`}`;
   v.querySelectorAll("#al-tab button").forEach((b) => (b.onclick = () => { store("alertTab", b.dataset.t); views.alerts(); }));
   if ($("#al-set", v)) alertSettings($("#al-set", v));
@@ -3521,7 +3523,7 @@ async function dailyReport() {
     const tile = (i) => `<button class="day-card" data-follow="${esc(i.name)}" data-pid="${esc(i.id)}">
       <img src="${esc(i.image)}" alt="${esc(i.name)}" loading="lazy"><span class="day-pct ${i.pct > 0 ? "up" : "down"}">${ico(i.pct > 0 ? "up" : "down")}${pct(i.pct)}</span>
       <span class="day-eur">${euro(i.old)} → <b>${euro(i.new)}</b></span></button>`;
-    const body = openSheet(`<h3>Tus cartas desde ayer</h3><div class="hint">Del ${esc(m.base)} al ${esc(m.latest)} · cartas de 0,50 € o más. Toca una para ver su gráfica.</div>
+    const body = openSheet(`<h3>Tus cartas desde ayer</h3><div class="hint">Del ${dm(m.base)} al ${dm(m.latest)} · cartas de 0,50 € o más. Toca una para ver su gráfica.</div>
       ${up.length ? `<h2>${ico("up")}Han subido</h2><div class="day-grid">${up.map(tile).join("")}</div>` : ""}
       ${down.length ? `<h2>${ico("down")}Han bajado</h2><div class="day-grid">${down.map(tile).join("")}</div>` : ""}`);
     body.querySelectorAll("[data-follow]").forEach((el) => (el.onclick = () => synergySheet(el.dataset.follow, el.dataset.pid)));
