@@ -958,3 +958,13 @@ svg.ico.svg { background: none !important; -webkit-mask: none !important; mask: 
 .fk-tag { position: absolute; top: 62%; left: 50%; transform: translate(-50%, -50%) rotate(-12deg); padding: 3px 9px; border-radius: 6px; max-width: 92%;
   overflow: hidden; text-overflow: ellipsis; background: rgba(40, 28, 8, .9); color: var(--gold); font: 700 12px var(--display); letter-spacing: .06em;
   border: 2px solid color-mix(in srgb, var(--gold) 60%, transparent); pointer-events: none; white-space: nowrap; text-transform: uppercase; }
+
+/* Avisos → Spoilers: carta a la izquierda (con «Imprimir carta» debajo) y su texto a la derecha */
+.spoil { display: flex; gap: 12px; align-items: flex-start; }
+.spoil-img { flex: 0 0 120px; display: flex; flex-direction: column; gap: 6px; }
+.spoil-img img { width: 120px; border-radius: 6px; cursor: zoom-in; }
+.spoil-img .btn { font-size: 13px; padding: 6px 4px; justify-content: center; }
+.spoil-t { flex: 1; min-width: 0; }
+.spoil-t .b { color: var(--text); }
+.spoil-cost .mana-icon { display: inline-block; width: 15px; height: 15px; vertical-align: -2px; margin: 0 1px; }
+.spoil-set { margin-top: 14px; }

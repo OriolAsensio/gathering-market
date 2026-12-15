@@ -15,6 +15,13 @@ const LANG = (() => {
 
 const EXACT = [
   // Añadidos 2026-11-25: orden de cartas y textos que faltaban
+  ["Spoilers", "Spoilers", "Spoilers"], ["Imprimir carta", "Print card", "Imprimir carta"],
+  ["Las cartas ya enseñadas de las colecciones que aún no han salido, de Scryfall. Toca una para verla en grande; «Imprimir carta» la manda a Imprimir sin salir de aquí.",
+   "Cards already shown from sets not yet released, from Scryfall. Tap one to see it bigger; «Print card» sends it to Print without leaving this screen.",
+   "Les cartes ja ensenyades de les col·leccions que encara no han sortit, d'Scryfall. Toca'n una per veure-la en gran; «Imprimir carta» l'envia a Imprimir sense sortir d'aquí."],
+  ["Los spoilers se miran en Scryfall al momento: vuelve a probar con internet.", "Spoilers are checked live on Scryfall: try again with internet.", "Els spoilers es miren a Scryfall al moment: torna-ho a provar amb internet."],
+  ["No hay spoilers ahora mismo", "No spoilers right now", "Ara mateix no hi ha spoilers"],
+  ["Cuando Wizards enseñe cartas de una colección nueva, saldrán aquí.", "When Wizards shows cards from a new set, they will appear here.", "Quan Wizards ensenyi cartes d'una col·lecció nova, sortiran aquí."],
   ["Temático (unos 9 turnos antes de perder): sin Game Changers, sin combos de dos cartas, sin destruir tierras y como mucho un turno extra.", "Themed (about 9 turns before losing): no Game Changers, no two-card combos, no mass land denial and at most one extra turn.", "Temàtic (uns 9 torns abans de perdre): sense Game Changers, sense combos de dues cartes, sense destruir terres i com a molt un torn extra."],
   ["Como un mazo preconstruido (unos 8 turnos): sin Game Changers, sin combos de dos cartas, sin destruir tierras y como mucho un turno extra.", "Like a precon (about 8 turns): no Game Changers, no two-card combos, no mass land denial and at most one extra turn.", "Com una baralla preconstruïda (uns 8 torns): sense Game Changers, sense combos de dues cartes, sense destruir terres i com a molt un torn extra."],
   ["Hasta 3 Game Changers, ninguno de maná rápido (Moxen, Ancient Tomb…); sin combos de dos cartas, sin destruir tierras y como mucho un turno extra.", "Up to 3 Game Changers, none of them fast mana (Moxen, Ancient Tomb…); no two-card combos, no mass land denial and at most one extra turn.", "Fins a 3 Game Changers, cap de manà ràpid (Moxen, Ancient Tomb…); sense combos de dues cartes, sense destruir terres i com a molt un torn extra."],
@@ -1244,6 +1251,8 @@ const THEME_WORDS = [
 
 // Frases con datos. Se aplican en orden sobre cada texto (los nombres de cartas se conservan).
 const RULES = [
+  [/^Añadida a Imprimir · (\d+) cartas?$/, "Added to Print · $1 cards", "Afegida a Imprimir · $1 cartes"],
+  [/^(.+) · (.+) · (\d+) cartas?$/, "$1 · $2 · $3 cards", "$1 · $2 · $3 cartes"],
   [/^Para hacerle sitio saldrían las cartas más flojas del mazo: (.+)\.$/, "To make room, the weakest cards in the deck would come out: $1.", "Per fer-li lloc sortirien les cartes més fluixes de la baralla: $1."],
   [/^Para meter el combo han salido las cartas más flojas del mazo: (.+)\.$/, "To fit the combo, the weakest cards in the deck came out: $1.", "Per posar el combo han sortit les cartes més fluixes de la baralla: $1."],
   [/^El mazo cuesta (.+?)( · lo que te falta, (.+?))?\. Si se pasa, cambio las cartas más caras por otras\.$/, (m) => `The deck costs ${m[1]}${m[2] ? ` · what you're missing, ${m[3]}` : ""}. If it goes over, I swap the most expensive cards for others.`, (m) => `La baralla costa ${m[1]}${m[2] ? ` · el que et falta, ${m[3]}` : ""}. Si es passa, canvio les cartes més cares per altres.`],

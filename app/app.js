@@ -2394,14 +2394,52 @@ views.alerts = async () => {
   const tab = store("alertTab") || "price";
   const shown = events.filter((e) => (tab === "price") === (e.kind === "price" || e.kind === "wish" || e.kind === "spike"));  // los deseos y las subidas fuertes, con los precios
   v.innerHTML = `<h2>Avisos</h2>
-    <div class="seg" id="al-tab"><button data-t="price" class="${tab === "price" ? "on" : ""}">${ico("up")}Precios de cartas</button><button data-t="events" class="${tab === "events" ? "on" : ""}">${ico("trophy")}Baneos y eventos</button></div>
+    <div class="seg" id="al-tab"><button data-t="price" class="${tab === "price" ? "on" : ""}">${ico("up")}Precios de cartas</button><button data-t="events" class="${tab === "events" ? "on" : ""}">${ico("trophy")}Baneos y eventos</button><button data-t="spoilers" class="${tab === "spoilers" ? "on" : ""}">${ico("eye")}Spoilers</button></div>
     ${tab === "price" ? `<div class="alert-set" id="al-set"></div>` : ""}
-    <div class="hint">${tab === "price" ? "Cartas tuyas que suben o bajan mucho, cartas de los mazos top de Pauper que se mueven y cualquier carta que se dispara (más de un 25 % y 2 €)." : "Baneos de todos los formatos y la fecha del próximo anuncio, ganadores de torneos grandes (Paupergeddon, Super Pauper, RCQ, Mundial), colecciones nuevas y cambios en el meta."} Se revisan dos veces al día; en Android te llegan al móvil aunque la app esté cerrada.</div>
+    ${tab === "spoilers" ? `<div id="al-spoil">${skeleton(3)}</div>` : `<div class="hint">${tab === "price" ? "Cartas tuyas que suben o bajan mucho, cartas de los mazos top de Pauper que se mueven y cualquier carta que se dispara (más de un 25 % y 2 €)." : "Baneos de todos los formatos y la fecha del próximo anuncio, ganadores de torneos grandes (Paupergeddon, Super Pauper, RCQ, Mundial), colecciones nuevas y cambios en el meta."} Se revisan dos veces al día; en Android te llegan al móvil aunque la app esté cerrada.</div>
     ${shown.length ? `<div class="list">${shown.map((e) => `<div class="event"><div class="t">${evTitle(e.title)}</div>${e.body ? `<div class="b">${esc(e.body).replace(/(\d+\.\d\d) €/g, (m, n) => euro(+n)).replace(/\n/g, "<br>")}</div>` : ""}<div class="d">${e.day ? new Date(`${e.day}T12:00`).toLocaleDateString(DATE_LOCALE(), { day: "numeric", month: "short", year: "numeric" }) : ""}</div></div>`).join("")}</div>`
-      : `<div class="empty"><strong>Sin avisos todavía</strong>Cuando haya un baneo, una colección nueva o una carta tuya se mueva más de un 10%, aparecerá aquí y en el móvil.</div>`}`;
+      : `<div class="empty"><strong>Sin avisos todavía</strong>Cuando haya un baneo, una colección nueva o una carta tuya se mueva más de un 10%, aparecerá aquí y en el móvil.</div>`}`}`;
   v.querySelectorAll("#al-tab button").forEach((b) => (b.onclick = () => { store("alertTab", b.dataset.t); views.alerts(); }));
   if ($("#al-set", v)) alertSettings($("#al-set", v));
+  if ($("#al-spoil", v)) spoilersBox($("#al-spoil", v));
 };
+
+// Spoilers: las cartas ya enseñadas de las colecciones que aún no han salido (Scryfall, al momento; sin conexión, la última
+// copia). «Imprimir carta» la añade a Imprimir (al final, en la hoja que toque) sin salir de aquí.
+async function spoilersBox(box) {
+  const today = new Date().toISOString().slice(0, 10);
+  const face = (f) => ({ name: f.name, mana_cost: f.mana_cost, type_line: f.type_line, oracle_text: f.oracle_text, power: f.power, toughness: f.toughness, loyalty: f.loyalty });
+  const slim = (c) => ({ id: c.id, name: c.name, set: c.set, set_name: c.set_name, released_at: c.released_at, number: c.collector_number,
+    image_uris: { normal: (c.image_uris || c.card_faces?.[0]?.image_uris)?.normal }, faces: (c.card_faces || [c]).map(face) });
+  let cards = null;
+  try {
+    const all = [];
+    for (let url = `https://api.scryfall.com/cards/search?unique=prints&order=set&q=${encodeURIComponent(`date>${today} -is:digital`)}`; url;) {
+      const r = await (await fetch(url)).json();
+      if (r.object === "error") break;  // 404 = ninguna carta futura
+      all.push(...r.data.map(slim)); url = r.has_more ? r.next_page : null;
+    }
+    cards = all; store("spoilers", all);
+  } catch { cards = store("spoilers"); }
+  if (!box.isConnected) return;
+  if (!cards) { box.innerHTML = `<div class="empty"><strong>Sin conexión</strong>Los spoilers se miran en Scryfall al momento: vuelve a probar con internet.</div>`; return; }
+  if (!cards.length) { box.innerHTML = `<div class="empty"><strong>No hay spoilers ahora mismo</strong>Cuando Wizards enseñe cartas de una colección nueva, saldrán aquí.</div>`; return; }
+  const sets = new Map();
+  for (const c of [...cards].sort((a, b) => a.released_at.localeCompare(b.released_at) || a.set.localeCompare(b.set))) {
+    if (!sets.has(c.set)) sets.set(c.set, []);
+    sets.get(c.set).push(c);
+  }
+  const cost = (m) => esc(m || "").replace(/\{([WUBRGC])\}/g, (x, k) => manaIcon(k, x));
+  box.innerHTML = `<div class="hint">Las cartas ya enseñadas de las colecciones que aún no han salido, de Scryfall. Toca una para verla en grande; «Imprimir carta» la manda a Imprimir sin salir de aquí.</div>
+    ${[...sets.values()].map((L) => `<div class="sub spoil-set">${esc(L[0].set_name)} · ${new Date(`${L[0].released_at}T12:00`).toLocaleDateString(DATE_LOCALE(), { day: "numeric", month: "short", year: "numeric" })} · ${plural(L.length, "carta", "cartas")}</div>
+      <div class="list">${L.map((c) => `<div class="event spoil"><div class="spoil-img"><img loading="lazy" src="${esc(c.image_uris.normal)}" alt="${esc(c.name)}" data-big="${esc(c.id)}">
+        <button class="btn" data-sp="${esc(c.id)}">${ico("print")}Imprimir carta</button></div>
+        <div class="spoil-t">${c.faces.map((f) => `<div class="t">${esc(f.name)} <span class="spoil-cost">${cost(f.mana_cost)}</span></div><div class="d">${esc(f.type_line || "")}</div>
+          <div class="b">${esc(f.oracle_text || "").replace(/\n/g, "<br>")}</div>${f.power != null ? `<div class="d">${esc(f.power)}/${esc(f.toughness)}</div>` : f.loyalty ? `<div class="d">${esc(f.loyalty)}</div>` : ""}`).join("")}</div></div>`).join("")}</div>`).join("")}`;
+  const byId = new Map(cards.map((c) => [c.id, c]));
+  box.querySelectorAll("[data-sp]").forEach((b) => (b.onclick = () => { const n = Print.add(byId.get(b.dataset.sp)); toast(`Añadida a Imprimir · ${plural(n, "carta", "cartas")}`); }));
+  box.querySelectorAll("[data-big]").forEach((im) => (im.onclick = () => openSheet(`<img class="card-big" src="${esc(im.src.replace("/normal/", "/large/"))}" alt="${esc(im.alt)}">`)));
+}
 
 // Cuándo te avisa el móvil de tus cartas (aunque la app esté cerrada): % y euros respecto al último precio avisado.
 async function alertSettings(box) {

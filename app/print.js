@@ -529,7 +529,10 @@ const Print = (() => {
     return out;
   }
 
-  return { view, fromDeck, buildPdf, layout };
+  /** Desde Avisos → Spoilers: una copia más al final de la lista (sin cambiar de pantalla). Devuelve cuántas hay. */
+  function add(c) { addPrint(c); if (location.hash === "#print") view(); return total(); }
+
+  return { view, fromDeck, buildPdf, layout, add };
 })();
 
 views.print = () => Print.view();
