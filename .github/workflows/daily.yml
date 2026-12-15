@@ -1,6 +1,6 @@
 # Gather in One en GitHub (gratis, no necesita tu PC encendido).
 #
-# Dos veces al día:
+# Cada 6 horas:
 #   1. Recupera la base de datos (adjunta a la release "datos").
 #   2. Descarga precios (Scryfall), colecciones, meta (MTGTop8) y genera avisos.
 #   3. Envía los avisos generales al móvil por ntfy (secreto NTFY_TOPIC).
@@ -8,6 +8,7 @@
 #   5. Publica en GitHub Pages el paquete de datos (lo que descarga la app) y la versión web de la app.
 # Al subir cambios de la app: solo rehace el paquete con la base de datos guardada y publica la web (un par de minutos).
 # Si el mensaje del commit lleva "[datos]", hace la tarea diaria completa (para cambios en pipeline/ que deben verse ya).
+# Ojo: solo se lanza si el commit toca app/, pipeline/ o este archivo; un commit vacío no hace nada.
 name: Datos diarios
 
 on:
