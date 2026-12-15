@@ -1737,9 +1737,13 @@ const FOCUS_LABELS = { rampa: "Rampeo y bichos grandes", grandes: "Bichos grande
   tierras: "Landfall", fichas: "Fichas", sacrificio: "Sacrificio", cementerio: "Cementerio", descarte: "Descarte", hechizos: "Hechizos",
   vuelo: "Voladores", vida: "Ganar vida", contadores: "Contadores +1/+1", artefactos: "Artefactos", encantamientos: "Encantamientos",
   equipos: "Equipos y auras", parpadeo: "Parpadeo", "daño": "Daño directo" };
-const BRACKET_LABELS = { 1: "1 · Exhibición", 2: "2 · Básico", 3: "3 · Mejorado", 4: "4 · Optimizado", 5: "5 · cEDH" };
-const BRACKET_HINTS = { 1: "Temático y sin Game Changers, sin destruir tierras ni turnos extra.", 2: "Como un mazo preconstruido: sin Game Changers, sin destruir tierras ni turnos extra en cadena.",
-  3: "Hasta 3 Game Changers; sin destruir todas las tierras ni encadenar turnos extra.", 4: "Sin límites: Game Changers, destruir tierras y turnos extra permitidos.", 5: "Competitivo (cEDH): lo más fuerte que tengas, sin límites." };
+const BRACKET_LABELS = { 1: "1 · Exhibition", 2: "2 · Battlecruiser", 3: "3 · Clash", 4: "4 · High-Power", 5: "5 · Unlimited" };
+// Reglas de la actualización de Wizards del 14-12-2026 (beta)
+const BRACKET_HINTS = { 1: "Temático (unos 9 turnos antes de perder): sin Game Changers, sin combos de dos cartas, sin destruir tierras y como mucho un turno extra.",
+  2: "Como un mazo preconstruido (unos 8 turnos): sin Game Changers, sin combos de dos cartas, sin destruir tierras y como mucho un turno extra.",
+  3: "Hasta 3 Game Changers, ninguno de maná rápido (Moxen, Ancient Tomb…); sin combos de dos cartas, sin destruir tierras y como mucho un turno extra.",
+  4: "Hasta 6 Game Changers (3 de maná rápido como mucho); combos de dos cartas y turnos extra permitidos; sin destruir tierras.",
+  5: "Sin límites (incluye cEDH): lo más fuerte que tengas." };
 const manaIcon = (k, label = k) => `<img class="mana-icon" src="mana/${k}.svg" alt="${esc(label)}">`;
 
 async function builderSheet(seeds, startFormat, opts = {}) {

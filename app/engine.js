@@ -1929,8 +1929,13 @@ const Engine = (() => {
     B: ["sacrificio", "cementerio", "descarte", "control", "vida"], R: ["aggro", "daño", "hechizos", "artefactos", "fichas"],
     G: ["rampa", "grandes", "tierras", "contadores", "fichas"] };
   // Brackets de Commander: cuántos Game Changers, y nada de destruir todas las tierras ni turnos extra en cadena.
-  const BRACKETS = { 1: { gc: 0, mld: false, turns: 0 }, 2: { gc: 0, mld: false, turns: 0 }, 3: { gc: 3, mld: false, turns: 1 },
-    4: { gc: Infinity, mld: true, turns: Infinity }, 5: { gc: Infinity, mld: true, turns: Infinity } };
+  // Brackets de Commander (actualización beta del 14-12-2026): 1 Exhibition, 2 Battlecruiser, 3 Clash, 4 High-Power, 5 Unlimited.
+  // gc: tope de Game Changers; fast: de ellos, cuántos de maná rápido permanente; turns: cartas de turno extra (hasta el 4, una).
+  const BRACKETS = { 1: { gc: 0, fast: 0, mld: false, turns: 1 }, 2: { gc: 0, fast: 0, mld: false, turns: 1 }, 3: { gc: 3, fast: 0, mld: false, turns: 1 },
+    4: { gc: 6, fast: 3, mld: false, turns: Infinity }, 5: { gc: Infinity, fast: Infinity, mld: true, turns: Infinity } };
+  // Game Changers de «maná rápido permanente» (categoría de Wizards, 14-12-2026): en Clash ninguno; en High-Power, 3 como mucho
+  const FAST_MANA = new Set(["ancient tomb", "chrome mox", "gaea's cradle", "gemstone caverns", "grim monolith", "lion's eye diamond", "mana vault",
+    "mishra's workshop", "mox amber", "mox diamond", "mox opal", "serra's sanctum"]);
   const COLOR_NAMES = { W: "blanco", U: "azul", B: "negro", R: "rojo", G: "verde", C: "incoloro" };
   const BASIC_FOR = { W: "Plains", U: "Island", B: "Swamp", R: "Mountain", G: "Forest", C: "Wastes" };
   const FORMATS = { pauper: 6, standard: 10, commander: 9 };  // índice en la fila de la carta (legalidad)
@@ -2556,6 +2561,8 @@ const Engine = (() => {
     if (FO?.roles) for (const [r, v] of Object.entries(FO.roles)) target[r] = (target[r] || 0) + Math.round(v * (size === 100 ? 1.5 : 1));
     const voltron = !!commander && ["equipos", "auras"].some((t) => (plan.wantsText.get(t) || 0) >= 3);
     let gcCount = chosen.filter(([x]) => x.gc).length + (commander?.gc ? 1 : 0), turnsCount = chosen.filter(([x]) => x.extra_turn).length;
+    const isFast = (x) => FAST_MANA.has(norm(x.name));
+    const gcBlocked = (x) => x.gc && (gcCount >= BR.gc || (isFast(x) && chosen.filter(([y]) => y.gc && isFast(y)).length >= BR.fast));
     const left = new Set(candidates);
     // Optimizado/competitivo: primero los mejores básicos de la carpeta (las cartas más jugadas que aceleran, roban,
     // quitan amenazas o protegen, y los Game Changers que permita el bracket); el resto del mazo, sinergia.
@@ -2571,7 +2578,7 @@ const Engine = (() => {
       let n = 0;
       for (const x of staples) {
         if (n >= PW.staples * (size === 100 ? 1 : 0.5)) break;
-        if ((x.gc && gcCount >= BR.gc) || !fitsCurve(x)) continue;
+        if ((gcBlocked(x)) || !fitsCurve(x)) continue;
         left.delete(x);
         take(x, Math.min(x.owned, capOf(x)), [`básico del formato (${POWER_NAMES[power]})`, ...[...x.roles].map((r) => ROLE_NAMES[r])]);
         if (x.gc) gcCount++;
@@ -2590,7 +2597,7 @@ const Engine = (() => {
       for (const x of left) {
         if (!fits(x)) continue;
         if (mustRole && ![...x.roles].some((r) => roles[r] < target[r])) continue;
-        if (x.gc && gcCount >= BR.gc) continue;                       // bracket: tope de Game Changers
+        if (gcBlocked(x)) continue;                       // bracket: tope de Game Changers
         if (x.extra_turn && turnsCount >= BR.turns) continue;         // bracket: turnos extra
         if (voltron && x.roles.has("wipe") && !x.one_sided) continue; // Voltron: un barrido simétrico mata a tu comandante
         const [s0, why] = fit(plan, x);
@@ -2651,7 +2658,7 @@ const Engine = (() => {
       const [[wx, wn, wwhy], wv] = weak;
       const wb = Math.min(Math.floor(wx.cmc), 6);
       const better = [...left].filter((x) => Math.abs(Math.min(Math.floor(x.cmc), 6) - wb) <= 1 && x.owned >= Math.min(wn, capOf(x))
-        && !(x.gc && gcCount >= BR.gc) && !(x.extra_turn && turnsCount >= BR.turns) && !(voltron && x.roles.has("wipe") && !x.one_sided))
+        && !(gcBlocked(x)) && !(x.extra_turn && turnsCount >= BR.turns) && !(voltron && x.roles.has("wipe") && !x.one_sided))
         .map((x) => [x, valueOf(x)]).sort((a, b) => b[1] - a[1])[0];
       if (!better || better[1] < wv + (PW.swapGap ?? 2)) break;
       const [bx] = better;
@@ -2923,7 +2930,7 @@ const Engine = (() => {
       base.forEach((x) => have.add(x.oi));
       const capCents = F.perCard || (fmt === "pauper" ? 300 : F.cmd ? 1500 : 1000);
       const ok = (oi) => { const x = ALL[oi]; return !x.is_land && legal(x) && subset(x.colors, deckColors) && (!colorlessOnly || !x.colors.size)
-        && !(x.gc && gcCount >= BR.gc) && !(voltron && x.roles.has("wipe") && !x.one_sided)
+        && !(gcBlocked(x)) && !(voltron && x.roles.has("wipe") && !x.one_sided)
         && cheap[oi] && cheap[oi] <= capCents && !BASICS.has(norm(O[oi][0])); };
       const scored = new Map();
       for (const [oi, sc, why] of synergyCandidates(plan, have).slice(0, 400)) if (ok(oi)) scored.set(oi, [sc, why.map((t) => (t.startsWith("tribal") ? t : `sinergia: ${t}`))]);
@@ -3024,6 +3031,7 @@ const Engine = (() => {
         const out = [];
         for (const k of comboList) {
           if (comboFmt && !k.legal.includes(comboFmt)) continue;
+          if (fmt === "commander" && bracket <= 3 && k.cards.length === 2) continue;  // brackets 1-3: sin combos de dos cartas
           const ois = k.cards.map((n) => oByNorm.get(norm(n)));
           if (ois.some((oi) => oi == null) || k.cards.some((n) => excluded.has(norm(n)))) continue;
           if (fmt !== "casual" && ois.some((oi) => !legalIn({ name: front(O[oi][0]), legal: legalOf(O[oi]), oi }))) continue;  // las dos cartas, legales en el formato

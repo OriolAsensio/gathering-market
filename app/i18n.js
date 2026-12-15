@@ -15,6 +15,11 @@ const LANG = (() => {
 
 const EXACT = [
   // Añadidos 2026-11-25: orden de cartas y textos que faltaban
+  ["Temático (unos 9 turnos antes de perder): sin Game Changers, sin combos de dos cartas, sin destruir tierras y como mucho un turno extra.", "Themed (about 9 turns before losing): no Game Changers, no two-card combos, no mass land denial and at most one extra turn.", "Temàtic (uns 9 torns abans de perdre): sense Game Changers, sense combos de dues cartes, sense destruir terres i com a molt un torn extra."],
+  ["Como un mazo preconstruido (unos 8 turnos): sin Game Changers, sin combos de dos cartas, sin destruir tierras y como mucho un turno extra.", "Like a precon (about 8 turns): no Game Changers, no two-card combos, no mass land denial and at most one extra turn.", "Com una baralla preconstruïda (uns 8 torns): sense Game Changers, sense combos de dues cartes, sense destruir terres i com a molt un torn extra."],
+  ["Hasta 3 Game Changers, ninguno de maná rápido (Moxen, Ancient Tomb…); sin combos de dos cartas, sin destruir tierras y como mucho un turno extra.", "Up to 3 Game Changers, none of them fast mana (Moxen, Ancient Tomb…); no two-card combos, no mass land denial and at most one extra turn.", "Fins a 3 Game Changers, cap de manà ràpid (Moxen, Ancient Tomb…); sense combos de dues cartes, sense destruir terres i com a molt un torn extra."],
+  ["Hasta 6 Game Changers (3 de maná rápido como mucho); combos de dos cartas y turnos extra permitidos; sin destruir tierras.", "Up to 6 Game Changers (at most 3 fast mana); two-card combos and extra turns allowed; no mass land denial.", "Fins a 6 Game Changers (3 de manà ràpid com a molt); combos de dues cartes i torns extra permesos; sense destruir terres."],
+  ["Sin límites (incluye cEDH): lo más fuerte que tengas.", "No limits (includes cEDH): the strongest you have.", "Sense límits (inclou cEDH): el més fort que tinguis."],
   ["Ver los artes de todos los idiomas", "See the arts in every language", "Veure els arts de tots els idiomes"],
   ["Próximo anuncio de baneos:", "Next ban announcement:", "Proper anunci de prohibicions:"],
   ["aún sin fecha", "no date yet", "encara sense data"],
